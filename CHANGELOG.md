@@ -142,7 +142,7 @@ The command line gains the row 7 commands. `secretant backup DEST` copies the st
 
 ## [0.0.19] — Docs
 
-Patent notes removed from this repository. Docs only; not published.
+Docs only; not published.
 
 ## [0.0.18] — **BREAKING**: the command line asks for the passphrase without echo
 

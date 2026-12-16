@@ -60,9 +60,9 @@ Windows, and `cargo deny`. CodeQL runs. Open items:
 - **Decided (PM, 2026-11-12):** at publish `portfolio` is green or each red has a recorded ruling. The SEC-002 ruling is a waiver on CodeRipper's side, not a repository change. Record it here when written: `<ruling reference>`.
 - `cargo publish --dry-run` and `cargo package --list` (nothing from `docs`, `HANDOFF.md`, `tools` that should not ship; `include`/`exclude` set in `Cargo.toml`) belong in a release job or the publish PR checklist. Not done.
 
-## 5. Patent sweep record
+## 5. Records
 
-Patent notes are kept privately, not in this repository. Not legal advice; no attorney exists.
+Recorded outside this repository.
 
 ## 6. Provenance and licences
 
@@ -112,7 +112,7 @@ Rows 7 and 8 are the useful ones for a school. Rows 10 and 9 move only when thei
 3. Hidden-prompt passphrase entry before 0.1.0 (no echo, no argv, no environment fallback by default): **done in #14**; the manual terminal check is the PM's (section 3).
 4. 0.1.0 waits for one live Cloudflare run by the PM, or ships with the limit stated if no token with the right scope exists: **open** (section 9).
 5. `portfolio` green or a recorded ruling per red at publish; the SEC-002 ruling is a CodeRipper-side waiver: **ruling to be recorded** (section 4).
-6. Patent notes: kept privately, not in this repository (PM, 2026-11-12) (section 5).
+6. Recorded outside this repository (PM, 2026-11-12) (section 5).
 
 Versions are the PM's to allocate; publishing is the PM's. The lane does not publish.
 
