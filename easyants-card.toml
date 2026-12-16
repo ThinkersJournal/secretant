@@ -5,4 +5,4 @@ install_url = "https://crates.io/crates/secretant"
 install_snippet = "cargo add secretant"
 docs = "https://github.com/ThinkersJournal/secretant"
 example_path = "examples/quickstart.rs"
-example_lines = [1, 18]
+example_lines = [3, 12]
