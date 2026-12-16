@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.2.7] — Hub card example is the whole runnable file
+
+`easyants-card.toml` now points `example_lines` at all of `examples/quickstart.rs` (with its `use` and `fn main`), the install snippet no longer pins a version, and `tests/card_example.rs` reads the card and runs the example. `serde_json` is updated to 1.0.157 and the portfolio CI workflow is pinned to coderipper 0.52.2.
+
 ## [0.2.6] — CI: portfolio workflow pinned to coderipper 0.48.1
 
 The advisory `portfolio` job in `.github/workflows/ci.yml` calls `ciresnave/coderipper/.github/workflows/portfolio.yml` at `467fd259d6d062cba4c5683d310f1a6f2b66e763` (coderipper 0.48.1). CI only; not breaking.
