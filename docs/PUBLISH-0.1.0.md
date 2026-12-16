@@ -62,7 +62,7 @@ Windows, and `cargo deny`. CodeQL runs. Open items:
 
 ## 5. Patent sweep record
 
-**Done as far as it goes, in #15** (the lane runs it; the PM reviews the independent claims it names). Seven ideas, eleven queries, five patents read claim by claim, all clear on the independent claims read; limitations stated (general web search, not the patent databases; delivery is the least searched area). The earlier text follows for the record: `docs/PATENT-SWEEP.md` listed four techniques (several independent wraps of one random data key; a personal store with versions driving delivery; a ledger of which version was placed where so stale and drift differ without showing a value; write-only host delivery verified without reading back) and no queries run. `docs/DESIGN.md` section 13 holds the queries. A sweep (Google Patents, USPTO, Espacenet, WIPO) with dates and sources is a precondition of the first release with functionality. Not legal advice; no attorney exists. This is a PM or CireSnave step, not a lane step; the lane can run the queries and record hits if the PM asks.
+Patent notes are kept privately, not in this repository. Not legal advice; no attorney exists.
 
 ## 6. Provenance and licences
 
@@ -112,7 +112,7 @@ Rows 7 and 8 are the useful ones for a school. Rows 10 and 9 move only when thei
 3. Hidden-prompt passphrase entry before 0.1.0 (no echo, no argv, no environment fallback by default): **done in #14**; the manual terminal check is the PM's (section 3).
 4. 0.1.0 waits for one live Cloudflare run by the PM, or ships with the limit stated if no token with the right scope exists: **open** (section 9).
 5. `portfolio` green or a recorded ruling per red at publish; the SEC-002 ruling is a CodeRipper-side waiver: **ruling to be recorded** (section 4).
-6. The lane runs the patent sweep and writes the claim readings; the PM reviews the independent claims; conservative, and says what was not searched: **done in #15, widened for delivery (Keeper, HashiCorp) in its addendum; not complete.** The patent-database search (USPTO full text, Espacenet, WIPO; Keeper Security and HashiCorp/IBM; CPC H04L 9/08, G06F 21/62) is still undone: **if it is undone at publish it goes to CireSnave as a decision (whether to run it), not a silent gap** (PM, 2026-11-12) (section 5).
+6. Patent notes: kept privately, not in this repository (PM, 2026-11-12) (section 5).
 
 Versions are the PM's to allocate; publishing is the PM's. The lane does not publish.
 
