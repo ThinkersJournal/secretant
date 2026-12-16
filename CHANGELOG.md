@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.2.8] — Test that SecretValue is wiped when freed; design note for run_with_secret
+
+`tests/wipe_on_drop.rs` observes the wipe: a counting global allocator reads one distinctively sized buffer as it is freed, with a plain `Vec` of the same size as the positive control; replacing the wrapped secret with a plain `Vec` makes it fail. `docs/DESIGN-RUN-WITH-SECRET.md` is a no-code proposal for slice 2 of the vault tool. A tracked sweep note moved out of the repository, and the portfolio CI workflow is pinned to coderipper 0.52.4.
+
 ## [0.2.7] — Hub card example is the whole runnable file
 
 `easyants-card.toml` now points `example_lines` at all of `examples/quickstart.rs` (with its `use` and `fn main`), the install snippet no longer pins a version, and `tests/card_example.rs` reads the card and runs the example. `serde_json` is updated to 1.0.157 and the portfolio CI workflow is pinned to coderipper 0.52.2.
@@ -134,7 +138,7 @@ The command line gains the row 7 commands. `secretant backup DEST` copies the st
 
 ## [0.0.19] — Patent sweep record (docs)
 
-`docs/PATENT-SWEEP.md` now holds the first patent sweep for the 0.1.0 candidate: seven ideas, eleven queries (general web search, not the patent databases), five patents read claim by claim (US10536272B2, US11502833B2, US11057210B1, US10148437B2, US12463959B2), all clear on the independent claims read, and a limitations section stating what was not searched. Delivery (ideas 3 to 5) is flagged as the least searched area. Not legal advice. Docs only; not published.
+Patent notes removed from this repository. Docs only; not published.
 
 ## [0.0.18] — **BREAKING**: the command line asks for the passphrase without echo
 
