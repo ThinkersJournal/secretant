@@ -31,7 +31,7 @@ Smallest set that lets ConfigurAnt publish its adapter (rows 1-3) and lets the H
 
 ## Held dependencies (2026-12-17)
 
-- **`lane-state` held at 0.36 (crates.io has 0.39.5), blocker: `with-secret` 0.18.0 and `user-request` 0.18.0 (both newest on crates.io) each require `lane-state ^0.36.2`.** Resolver line (`cargo tree --locked -i lane-state --features hello -p secretant-mcp`): `lane-state v0.36.4`, reached from `secretant-mcp`, `user-request v0.18.0` and `with-secret v0.18.0`. At 0.39.5 the build fails in `crates/secretant-mcp/src/hello.rs` (two incompatible `LaneState` types). Release when both crates require a newer `lane-state`; owner of those crates: asked of the PM by pm-ants.
+- **`lane-state` held at 0.36 (crates.io has 0.39.5), blocker: `with-secret` 0.18.0 and `user-request` 0.18.0 (both newest on crates.io) each require `lane-state ^0.36.2`.** Resolver line (`cargo tree --locked -i lane-state --features hello -p secretant-mcp`): `lane-state v0.36.4`, reached from `secretant-mcp`, `user-request v0.18.0` and `with-secret v0.18.0`. At 0.39.5 the build fails in `crates/secretant-mcp/src/hello.rs` (two incompatible `LaneState` types). Release when both crates require a newer `lane-state`; owner: `with-secret` is repo ciresnave/consent, owned by the consent-repo lane via pm-platform. Per the PM (reading crates.io and consent origin/main, 2026-12-17): crates.io max is 0.18.0 (pins `lane-state ^0.36.2`); consent main is 0.19.0, unpublished, on `lane-state` 0.38.2; the PM asked pm-platform to bump consent to `lane-state` 0.39.5 and publish. Until then this stays "latest that compiles"; re-check the pin at each PR window and bump when `with-secret` and `user-request` release.
 
 ## NOT in v1
 

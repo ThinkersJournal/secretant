@@ -29,6 +29,8 @@
 //! - A granted approval is for one placement per path per call; the
 //!   [`PlacementApprover`] decides what the person is shown.
 
+#[cfg(feature = "audit")]
+pub mod audit;
 #[cfg(feature = "hello")]
 pub mod hello;
 #[cfg(feature = "stdio")]
@@ -78,6 +80,8 @@ pub struct HostConfig {
     roots: Vec<AllowRoot>,
     ledger_path: PathBuf,
     record_path: PathBuf,
+    #[cfg(feature = "audit")]
+    audit_path: Option<PathBuf>,
 }
 
 impl HostConfig {
@@ -99,7 +103,18 @@ impl HostConfig {
             roots,
             ledger_path,
             record_path,
+            #[cfg(feature = "audit")]
+            audit_path: None,
         })
+    }
+
+    /// Also append every call to a tamper-evident trail at `path` (a SQLite
+    /// file; see [`audit`]). A failed append fails the call, like the record.
+    #[cfg(feature = "audit")]
+    #[must_use]
+    pub fn with_audit_trail(mut self, path: PathBuf) -> Self {
+        self.audit_path = Some(path);
+        self
     }
 }
 
@@ -231,6 +246,8 @@ pub struct Face {
     opener: Opener,
     approver: Box<dyn PlacementApprover>,
     record: Mutex<()>,
+    #[cfg(feature = "audit")]
+    audit: Mutex<Option<audit::AuditTrail>>,
 }
 
 impl Face {
@@ -242,6 +259,8 @@ impl Face {
             opener,
             approver,
             record: Mutex::new(()),
+            #[cfg(feature = "audit")]
+            audit: Mutex::new(None),
         }
     }
 
@@ -266,7 +285,18 @@ impl Face {
             .open(&self.cfg.record_path)
             .map_err(|_| ToolError::RecordFailed)?;
         writeln!(f, "{line}").map_err(|_| ToolError::RecordFailed)?;
-        f.sync_all().map_err(|_| ToolError::RecordFailed)
+        f.sync_all().map_err(|_| ToolError::RecordFailed)?;
+        #[cfg(feature = "audit")]
+        if let Some(path) = &self.cfg.audit_path {
+            let mut slot = self.audit.lock().map_err(|_| ToolError::RecordFailed)?;
+            if slot.is_none() {
+                *slot = Some(audit::AuditTrail::open(path)?);
+            }
+            if let Some(trail) = slot.as_ref() {
+                trail.emit(&self.cfg.role, tool, name, target, outcome)?;
+            }
+        }
+        Ok(())
     }
 
     /// The names in the role's scope.
