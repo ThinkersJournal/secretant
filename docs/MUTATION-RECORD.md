@@ -50,6 +50,18 @@ So 176 caught and 70 missed, 47 unviable. New tests: `key_derivation_costs_are_a
 - **3 are the domain prefix in `os::restrict` (Windows ACL)**: the guard `!d.is_empty()` decides whether the account is written `DOMAIN\user` or `user`. `icacls` resolves both spellings to the same account, so the resulting ACL is the same and the ACL test cannot tell them apart. Equivalent.
 - **1 is `from_hex`, `|` replaced by `^`** in `nib(a) << 4 | nib(b)`: the two operands never share a set bit, so both operators give the same byte. Equivalent.
 
+## `src/cloudflare.rs` (2026-12-17, Windows, `--features cloudflare`)
+
+Its tests are integration tests against a fake API on localhost (`tests/cloudflare.rs`, `cloudflare_logs.rs`, `place_cloudflare.rs`), so the run must name them: with `--lib` alone every mutant survived (0 of 55 caught), which says the unit tests do not reach this file, not that it is untested.
+
+| Round | Mutants | Caught | Missed | Unviable |
+|---|---|---|---|---|
+| 1 (`--lib` only) | 55 | 0 | 41 | 14 |
+| 2 (with the three integration test files) | 55 | 35 | 6 | 14 |
+| 3 (with the tests below) | 55 | 41 | 0 | 14 |
+
+Round 2 survivors and the test that now catches each: the fixed sentences of `Display for CloudflareError` (`each_error_class_has_its_own_fixed_sentence`); the ledger key `cf:<account>/<script>#<VAR>` (`the_ledger_records_the_account_script_and_variable_of_each_secret`); the `MAX_BULK` boundary (`exactly_the_most_secrets_one_request_may_carry_is_sent_and_one_more_is_not`); and the two `||` in the bearer-token check, an empty token or one holding a space, a tab, a control character or a line break (`a_token_that_cannot_be_a_header_is_refused_before_any_request`, which also asserts no request left). No survivors left.
+
 ## Not yet run
 
-`src/store.rs` on Linux with `--features os-keystore`, `src/cloudflare.rs`, `secretant-mcp` and the command line (`src/main.rs`). Each is a separate run of the command above; add its table here when it finishes.
+`src/store.rs` on Linux with `--features os-keystore`, `secretant-mcp` and the command line (`src/main.rs`). Each is a separate run of the command above; add its table here when it finishes.
