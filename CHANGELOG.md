@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.2.14] — with-secret, user-request and lane-state at their latest
+
+`secretant-mcp` now uses `with-secret` 0.19.3, `user-request` 0.19.3 and `lane-state` 0.39.5, so the whole workspace is on the newest published versions and only one `lane-state` is built. No behaviour change.
+
 ## [0.2.13] — Agent-facing tool can keep a tamper-evident audit trail
 
 `secretant-mcp` gains an off-by-default `audit` feature: `HostConfig::with_audit_trail` also appends every tool call (role, tool, name, target, outcome word) to a hash-chained `auditant` 0.3.1 trail in a SQLite file, and `AuditTrail::verify` checks the chain. `crates/secretant-mcp/tests/audit_trail.rs` verifies the chain and scans the trail files for the planted value in four forms (the same scan finds it in the delivered file). The store crate does not depend on it.
