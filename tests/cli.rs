@@ -712,3 +712,79 @@ fn help_and_version_work_and_a_mistake_is_one_fixed_sentence() {
         );
     }
 }
+
+/// Run `deliver plan` on a manifest body and return what it printed on stderr and whether it succeeded.
+fn plan_with(r: &Run, body: &str) -> (bool, String) {
+    let m = r._dir.path().join("bad.json");
+    std::fs::write(&m, body).unwrap();
+    let o = r.cmd(&["deliver", "plan", m.to_str().unwrap()], "");
+    no_canary(&o);
+    (o.status.success(), text(&o.stderr))
+}
+
+#[test]
+fn a_bad_manifest_names_the_field_and_never_echoes_a_value() {
+    let r = Run::new();
+    assert!(r.cmd(&["init"], "").status.success());
+    let planted = "CANARY-manifest-4e7a19b3";
+    let cases: Vec<(String, &str)> = vec![
+        ("{}".into(), "needs a top-level \"placements\" list"),
+        (
+            r#"{"placements": 5}"#.into(),
+            "\"placements\" must be a list",
+        ),
+        (
+            r#"{"placements": [7]}"#.into(),
+            "placements[0] must be an object",
+        ),
+        (
+            r#"{"placements": [{"file": "/x"}]}"#.into(),
+            "placements[0] needs \"name\"",
+        ),
+        // A value in the wrong field: the message names the field, never the value.
+        (
+            format!(r#"{{"placements": [{{"name": ["{planted}"], "file": "/x"}}]}}"#),
+            "placements[0] \"name\" must be a string",
+        ),
+        (
+            format!(r#"{{"placements": [{{"name": "A", "file": 3, "x": "{planted}"}}]}}"#),
+            "placements[0] \"file\" must be a string",
+        ),
+        (
+            r#"{"placements": [{"name": "A"}]}"#.into(),
+            "placements[0] needs either \"file\" alone, or \"env_file\" together with \"var\"",
+        ),
+        (
+            format!(r#"{{"placements": [{{"name": "A", "file": "/x", "var": "{planted}"}}]}}"#),
+            "placements[0] needs either",
+        ),
+        ("{not json".into(), "not valid JSON (line 1, column"),
+    ];
+    for (body, expect) in &cases {
+        let (ok, err) = plan_with(&r, body);
+        assert!(!ok, "should have been refused: {body}");
+        assert!(err.contains(expect), "wanted {expect:?} in {err:?}");
+        assert!(
+            !err.contains(planted),
+            "a value from the manifest was echoed: {err:?}"
+        );
+    }
+}
+
+#[test]
+fn the_readme_manifest_example_is_a_working_manifest() {
+    let readme =
+        std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/README.md")).unwrap();
+    let start = readme.find("```json").expect("README has a json example") + "```json".len();
+    let block = &readme[start..start + readme[start..].find("```").unwrap()];
+    let r = Run::new();
+    assert!(r.cmd(&["init"], "").status.success());
+    assert!(r.cmd(&["put", "API_TOKEN"], VALUE).status.success());
+    let dir = r._dir.path().to_string_lossy().replace('\\', "/");
+    let body = block.replace("/run/app", &dir);
+    let m = r._dir.path().join("readme.json");
+    std::fs::write(&m, body).unwrap();
+    let plan = r.cmd(&["deliver", "plan", m.to_str().unwrap()], "");
+    no_canary(&plan);
+    assert!(plan.status.success(), "{}", text(&plan.stderr));
+}
