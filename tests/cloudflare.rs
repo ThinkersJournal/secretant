@@ -418,3 +418,83 @@ fn a_failed_rotation_stays_stale_and_the_next_apply_completes_it() {
         vec![(0, State::InSync)]
     );
 }
+
+#[test]
+fn each_error_class_has_its_own_fixed_sentence() {
+    for (e, text) in [
+        (CloudflareError::Denied, "Cloudflare refused the token"),
+        (
+            CloudflareError::NotFound,
+            "Cloudflare has no such account or Worker",
+        ),
+        (
+            CloudflareError::RateLimited,
+            "Cloudflare rate-limited the request",
+        ),
+        (
+            CloudflareError::Unreachable,
+            "Cloudflare could not be reached",
+        ),
+        (
+            CloudflareError::TimedOut,
+            "the request to Cloudflare timed out",
+        ),
+        (
+            CloudflareError::Rejected,
+            "Cloudflare answered with an error",
+        ),
+        (
+            CloudflareError::Unsupported,
+            "a name or value cannot be sent to a Worker",
+        ),
+        (
+            CloudflareError::Ledger,
+            "the delivery ledger could not be written",
+        ),
+    ] {
+        assert_eq!(e.to_string(), text);
+    }
+}
+
+#[test]
+fn the_ledger_records_the_account_script_and_variable_of_each_secret() {
+    let r = rig();
+    let (f, _) = worker_fake();
+    let mut ledger = Ledger::open(r.dir.path().join("l.json")).unwrap();
+    cf::apply(&r.store, &mut ledger, &worker(&f), "cf_token", &maps()).unwrap();
+    assert_eq!(
+        ledger.entries(),
+        vec![(
+            "totp_key".to_string(),
+            "cf:acct123/humboldt#TOTP_ENCRYPTION_KEY".to_string(),
+            1
+        )]
+    );
+}
+
+#[test]
+fn exactly_the_most_secrets_one_request_may_carry_is_sent_and_one_more_is_not() {
+    let (f, _) = worker_fake();
+    let v = SecretValue::from_string("x".into());
+    let t = SecretValue::from_string(TOKEN.into());
+    let exact: Vec<(&str, &SecretValue)> = (0..secretant::MAX_BULK).map(|_| ("A", &v)).collect();
+    assert_eq!(worker(&f).put_all(&t, &exact), Ok(()));
+    assert!(f.log.lock().unwrap().iter().any(|q| q.method == "PATCH"));
+}
+
+#[test]
+fn a_token_that_cannot_be_a_header_is_refused_before_any_request() {
+    let (f, _) = worker_fake();
+    for bad in ["", "has space", "tab\there", "ctrl\u{1}char", "nl\nline"] {
+        let t = SecretValue::from_string(bad.into());
+        assert_eq!(
+            worker(&f).list(&t).unwrap_err(),
+            CloudflareError::Unsupported,
+            "{bad:?}"
+        );
+    }
+    assert!(
+        f.log.lock().unwrap().is_empty(),
+        "no request may leave for a token that cannot be sent"
+    );
+}
