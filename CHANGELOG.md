@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.2.13] — Agent-facing tool can keep a tamper-evident audit trail
+
+`secretant-mcp` gains an off-by-default `audit` feature: `HostConfig::with_audit_trail` also appends every tool call (role, tool, name, target, outcome word) to a hash-chained `auditant` 0.3.1 trail in a SQLite file, and `AuditTrail::verify` checks the chain. `crates/secretant-mcp/tests/audit_trail.rs` verifies the chain and scans the trail files for the planted value in four forms (the same scan finds it in the delivered file). The store crate does not depend on it.
+
 ## [0.2.12] — Dependencies refreshed to their latest versions
 
 `windows-sys` 0.101, `configurant` (dev) 0.12.2, `rmcp` 3.15.0, `with-secret` and `user-request` 0.18, `clap`, `getrandom`, `serde`, `zeroize`, `tokio` and the keyring store crates updated. `lane-state` stays at 0.36 because `with-secret` 0.18 requires it. `cargo check --workspace --all-targets --all-features` passes on Windows; the other targets are left to CI. No behaviour change.
