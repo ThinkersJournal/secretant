@@ -78,3 +78,37 @@ fn one_handle_can_write_again_and_again() {
     }
     assert_eq!(FileStore::open(&path, &pw).unwrap().list().len(), 3);
 }
+
+#[test]
+fn a_file_that_is_gone_or_unreadable_or_damaged_refuses_the_save_in_its_own_words() {
+    let dir = tempfile::tempdir().unwrap();
+    let (path, pw) = made(&dir);
+    let mut store = FileStore::open(&path, &pw).unwrap();
+    store.put("a", sv("1"), BTreeMap::new()).unwrap();
+    let saved = std::fs::read(&path).unwrap();
+
+    // The file is gone: the change is refused (Changed) and no file is made.
+    std::fs::remove_file(&path).unwrap();
+    assert_eq!(
+        store.put("b", sv("2"), BTreeMap::new()),
+        Err(StoreError::Changed)
+    );
+    assert!(!path.exists());
+
+    // Something that cannot be read as a file sits at the path: a file operation failed (Io).
+    std::fs::create_dir(&path).unwrap();
+    assert_eq!(
+        store.put("b", sv("2"), BTreeMap::new()),
+        Err(StoreError::Io)
+    );
+    std::fs::remove_dir(&path).unwrap();
+
+    // Damaged contents are Corrupt, and putting the saved image back makes the handle current again.
+    std::fs::write(&path, b"not a store").unwrap();
+    assert_eq!(
+        store.put("b", sv("2"), BTreeMap::new()),
+        Err(StoreError::Corrupt)
+    );
+    std::fs::write(&path, saved).unwrap();
+    assert_eq!(store.put("b", sv("2"), BTreeMap::new()), Ok(1));
+}
