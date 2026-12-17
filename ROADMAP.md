@@ -19,7 +19,7 @@ Smallest set that lets ConfigurAnt publish its adapter (rows 1-3) and lets the H
 | 5 [4] | Delivery plan/apply/verify for file (owner-only perms) and environment, drift report that never shows values; records what was placed where | pushed file permissions checked; drift detected after a hand edit; failed target stays stale, never half-rotated | ConfigurAnt `env`/`file:` sources work with no new code | Humboldt Docker target |
 | 6 [5] | Cloudflare Worker secret delivery (first check the API; Worker secrets are write-only so `verify` says set/unset) | fake-API test: token scope and failure handling; canary absent from requests logged | the Humboldt Worker's secrets (`TOTP_ENCRYPTION_KEY`, database URL) placed from the school's store | Humboldt installer |
 
-## After v1, in order (rows 7, 8 and 10 done; 9 and 11 partly blocked)
+## After v1, in order (rows 7, 8, 10 and 11 done; 9 partly blocked)
 
 | Row | Deliverable | Needs |
 |---|---|---|
@@ -27,7 +27,7 @@ Smallest set that lets ConfigurAnt publish its adapter (rows 1-3) and lets the H
 | 8 [7] | Installer step library (`probe/plan/apply/read_back`), recovery-key confirmation, Humboldt change request | 2, 7 |
 | 9 [2] | macOS Keychain and Linux Secret Service / `systemd-creds` wraps | 2; 2026-11-19: probe job `.github/workflows/os-store-probe.yml` tests whether GitHub-hosted macos-latest (temporary keychain) and ubuntu-latest (gnome-keyring under dbus-run-session) can run the wraps' tests; RESULT 2026-11-19 (PR 40, run 44594742660): both jobs PASSED on GitHub-hosted runners (a keychain write and read back in 3 s; a Secret Service write and read back in 16 s), so row 9 needs no self-hosted runner; slice 1 (2026-11-19, PR 40): `os-keystore` feature, Keychain and Secret Service wraps, tested on those two jobs (`systemd-creds` not started); slice 3 (PR of 2026-11-22): `systemd-creds --user` probe passed on ubuntu-26.04 (systemd 259, PR 42), then wrap kind `os-systemd-creds` built (Linux, `os-keystore`; fallback when the Secret Service wrap fails), tested in the `systemd-creds` job of the probe workflow with `SECRETANT_SYSTEMD_CREDS_REQUIRED=1` |
 | 10 [3] | SecretAnt's own ConfigurAnt schema and the cycle check | 3; 2026-11-19: ConfigurAnt 0.7.2 is on crates.io; `configurant.toml` and `tests/own_schema.rs` done (settings that exist today; the rest of DESIGN 6.1 as each is built) |
-| 11 [8] | Adopt RedactAnt and AuditAnt when published | those; 2026-11-19: RedactAnt 0.1.2 is published and already used by `SecretValue`; AuditAnt is only a 0.0.0 placeholder on crates.io, so that half is blocked on its lane |
+| 11 [8] | Adopt RedactAnt and AuditAnt when published | those; 2026-11-19: RedactAnt 0.1.2 is published and already used by `SecretValue`; AuditAnt was only a 0.0.0 placeholder then. 2026-12-17: both halves done where they belong: AuditAnt 0.3.1 is adopted in `secretant-mcp` behind the off-by-default feature `audit` (#53, 0.2.13; every tool call is also appended to a hash-chained trail, verified by test and two mutation runs); the store crate stays free of it (no audit in the store, stated in the README) |
 
 ## NOT in v1
 

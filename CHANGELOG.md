@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.2.16] — Docs refreshed
+
+ROADMAP row 11 is brought up to date. Docs only; no behaviour change.
+
 ## [0.2.15] — A save from an out-of-date FileStore handle is refused
 
 `FileStore` remembers the file image it last read or wrote, and a save now returns the new `StoreError::Changed` when the file on disk is a different image: nothing is written and the caller reopens the store and repeats the change. `StoreError` is `#[non_exhaustive]`, so the new variant is not a breaking change; `ReadError` maps it to `Unreachable`. The check and the rename are two steps, so two saves at the very same instant can still race (stated in the README). `tests/two_writers.rs` covers the refusal, the retry and repeated writes by one handle.
