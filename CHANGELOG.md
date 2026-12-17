@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.2.12] — Dependencies refreshed to their latest versions
+
+`windows-sys` 0.101, `configurant` (dev) 0.12.2, `rmcp` 3.15.0, `with-secret` and `user-request` 0.18, `clap`, `getrandom`, `serde`, `zeroize`, `tokio` and the keyring store crates updated. `lane-state` stays at 0.36 because `with-secret` 0.18 requires it. `cargo check --workspace --all-targets --all-features` passes on Windows; the other targets are left to CI. No behaviour change.
+
 ## [0.2.11] — CI
 
 The `deny` job runs cargo-deny from the checksummed release binary of CodeRipper's composite action (cargo-deny 0.20.2, SHA-256 checked, no Docker Hub pull, which throttles) instead of the EmbarkStudios Docker image. The job name, the checks and `deny.toml` are unchanged.
