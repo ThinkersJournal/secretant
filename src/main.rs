@@ -665,9 +665,19 @@ fn go(cli: Cli, ask: &mut dyn Ask) -> Result<ExitCode, Fail> {
                             Action::Create => "create",
                             Action::Update => "update",
                             Action::Unchanged => "unchanged",
+                            Action::Blocked => "blocked",
                             _ => "unknown",
                         };
-                        println!("{} {word}", placements[i].name);
+                        if a == Action::Blocked {
+                            bad = true;
+                            println!(
+                                "{} {word}: the parent directory of {} does not exist",
+                                placements[i].name,
+                                placements[i].target.path().display()
+                            );
+                        } else {
+                            println!("{} {word}", placements[i].name);
+                        }
                     }
                 }
                 Mode::Apply => {
@@ -676,7 +686,11 @@ fn go(cli: Cli, ask: &mut dyn Ask) -> Result<ExitCode, Fail> {
                             Ok(v) => println!("{} placed version {v}", placements[o.index].name),
                             Err(e) => {
                                 bad = true;
-                                println!("{} failed: {e}", placements[o.index].name);
+                                println!(
+                                    "{} failed: {e}: {}",
+                                    placements[o.index].name,
+                                    placements[o.index].target.path().display()
+                                );
                             }
                         }
                     }
@@ -793,6 +807,15 @@ fn manifest_problem(bytes: &[u8], shape: &Shape) -> String {
     "the manifest is not valid".to_string()
 }
 
+/// `/c/Users/x`, the way Git Bash writes a Windows drive: Windows reads it as a path on the current
+/// drive, so a delivery to it goes somewhere the writer did not mean.
+#[cfg_attr(not(windows), allow(dead_code))]
+fn looks_like_msys_path(p: &std::path::Path) -> bool {
+    let s = p.to_string_lossy();
+    let b = s.as_bytes();
+    b.len() >= 2 && b[0] == b'/' && b[1].is_ascii_alphabetic() && (b.len() == 2 || b[2] == b'/')
+}
+
 #[derive(serde::Deserialize)]
 struct ManifestFile {
     placements: Vec<ManifestEntry>,
@@ -823,6 +846,12 @@ fn read_manifest(path: &str) -> Result<Vec<Placement>, Fail> {
                     )));
                 }
             };
+            #[cfg(windows)]
+            if looks_like_msys_path(target.path()) {
+                return Err(Fail::Detail(format!(
+                    "the manifest is not valid: placements[{i}] has a path that looks like a Git Bash (MSYS) path such as /c/Users/...; use C:/Users/... or C:\\Users\\... instead"
+                )));
+            }
             Ok(Placement {
                 name: e.name,
                 target,
@@ -861,4 +890,27 @@ fn read_cf_manifest(path: &str) -> Result<CfPlan, Fail> {
         m.token,
         m.secrets.into_iter().map(|e| (e.name, e.var)).collect(),
     ))
+}
+
+#[cfg(test)]
+mod msys_tests {
+    use super::looks_like_msys_path;
+    use std::path::Path;
+
+    #[test]
+    fn drive_style_paths_are_recognised_and_ordinary_ones_are_not() {
+        for yes in ["/c/Users/x", "/C/tmp", "/d"] {
+            assert!(looks_like_msys_path(Path::new(yes)), "{yes}");
+        }
+        for no in [
+            "C:/Users/x",
+            "C:\\Users\\x",
+            "/run/app/token",
+            "/cc/x",
+            "relative/c/x",
+            "/",
+        ] {
+            assert!(!looks_like_msys_path(Path::new(no)), "{no}");
+        }
+    }
 }

@@ -788,3 +788,64 @@ fn the_readme_manifest_example_is_a_working_manifest() {
     no_canary(&plan);
     assert!(plan.status.success(), "{}", text(&plan.stderr));
 }
+
+#[test]
+fn deliver_names_the_target_and_the_cause_and_plan_agrees_with_apply() {
+    let r = Run::new();
+    assert!(r.cmd(&["init"], "").status.success());
+    assert!(r.cmd(&["put", NAME], VALUE).status.success());
+    let dir = r._dir.path().to_path_buf();
+    let target = dir.join("not-yet").join("out.secret");
+    let manifest = dir.join("m.json");
+    let body = serde_json::json!({"placements": [{"name": NAME, "file": target}]});
+    std::fs::write(&manifest, body.to_string()).unwrap();
+    let m = manifest.to_str().unwrap();
+    let shown = target.display().to_string();
+
+    // The parent directory is missing: plan says so (not "create") and exits 1 ...
+    let plan = r.cmd(&["deliver", "plan", m], "");
+    no_canary(&plan);
+    let out = text(&plan.stdout);
+    assert!(!plan.status.success(), "{out}");
+    assert!(out.contains("blocked"), "{out}");
+    assert!(!out.contains("create"), "{out}");
+    assert!(out.contains(&shown), "the target path is named: {out}");
+    // ... and apply fails the same placement, naming the path and the cause.
+    let apply = r.cmd(&["deliver", "apply", m], "");
+    no_canary(&apply);
+    let out = text(&apply.stdout);
+    assert!(!apply.status.success(), "{out}");
+    assert!(out.contains("parent directory does not exist"), "{out}");
+    assert!(out.contains(&shown), "{out}");
+    assert!(!target.exists());
+
+    // With the directory in place, plan says create and apply places it.
+    std::fs::create_dir(dir.join("not-yet")).unwrap();
+    let plan = r.cmd(&["deliver", "plan", m], "");
+    assert!(plan.status.success());
+    assert!(text(&plan.stdout).contains("create"));
+    let apply = r.cmd(&["deliver", "apply", m], "");
+    no_canary(&apply);
+    assert!(apply.status.success(), "{}", text(&apply.stdout));
+    assert!(text(&apply.stdout).contains("placed version 1"));
+}
+
+#[cfg(windows)]
+#[test]
+fn a_git_bash_style_path_is_named_as_the_problem_on_windows() {
+    let r = Run::new();
+    assert!(r.cmd(&["init"], "").status.success());
+    let (ok, err) = plan_with(
+        &r,
+        r#"{"placements": [{"name": "A", "file": "/c/Users/x/token"}]}"#,
+    );
+    assert!(!ok);
+    assert!(
+        err.contains("placements[0]") && err.contains("Git Bash"),
+        "{err}"
+    );
+    assert!(
+        !err.contains("/c/Users/x/token"),
+        "the path is not echoed: {err}"
+    );
+}
