@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.2.18] — A bad deliver or cloudflare manifest says which field is wrong
+
+`secretant deliver` and `secretant cloudflare` no longer answer "the manifest is not valid" for every problem: the message now says the JSON is malformed (with line and column), or which list or field is missing or has the wrong type (for example `placements[0] needs "name"`). The sentence is built from field names and list positions only, so a value placed in the wrong field is never echoed. `tests/cli.rs` covers nine bad manifests and checks that the README manifest example is a working manifest.
+
 ## [0.2.17] — README first-run notes and a worked deliver manifest; configurant 0.14.1
 
 The README now says how to run `init` without a terminal, where the store file lives, what a put and `expose()` do, and shows a complete `deliver` manifest. `docs/FRESH-EYES-TRIAL.md` records the fresh-eyes trial that found these gaps. The `configurant` dev-dependency moves to 0.14.1; `tests/own_schema.rs` still passes.
