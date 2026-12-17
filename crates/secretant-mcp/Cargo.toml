@@ -14,6 +14,8 @@ publish = false
 # Off by default: the MCP stdio server (rmcp, pinned; stdio only, no network transport). The tool layer needs none of it.
 stdio = ["dep:rmcp", "dep:tokio"]
 # Off by default: the Windows Hello approver, through user-request (SecretPlacement kind) with its requester identity from with-secret.
+# Off by default: also append every tool call to a tamper-evident auditant trail (a SQLite file, so the SQLite stack comes with it).
+audit = ["dep:auditant", "dep:redactant"]
 hello = ["dep:with-secret", "dep:user-request", "dep:lane-state"]
 
 [dependencies]
@@ -25,11 +27,17 @@ with-secret = { version = "0.18.0", optional = true, default-features = false }
 user-request = { version = "0.18.0", optional = true }
 lane-state = { version = "0.36.2", optional = true }
 tokio = { version = "1.54.2", optional = true, features = ["rt", "macros", "io-std"] }
+auditant = { version = "0.3.1", optional = true }
+redactant = { version = "0.1", optional = true, features = ["derive", "serde"] }
 
 [dev-dependencies]
 log = "0.4.35"
 tempfile = "3.27.0"
 tokio = { version = "1.54.2", features = ["rt", "macros", "io-util", "io-std"] }
+
+[[test]]
+name = "audit_trail"
+required-features = ["audit"]
 
 [[test]]
 name = "hello"
