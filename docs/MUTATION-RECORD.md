@@ -32,6 +32,24 @@ Round 1 survivors and the test that now catches each:
 
 Round 1 survivors: the key-derivation floor `19 * 1024` (two operator changes) and the four comparison and guard changes of the floor test, and the "no way to open the store" arm. Caught by `the_key_derivation_floor_is_exactly_19_mib_and_two_passes` (exact floor, one step below each number, and each number alone) and `a_store_with_no_way_to_open_it_is_a_failure` (a store file whose wrap list is emptied by hand). No survivors left.
 
+## `src/store.rs` (2026-12-17, Windows, default features)
+
+Run as `cargo mutants -p secretant -f src/store.rs ... -- --locked --lib`; round 2 also ran `--test two_writers`, because the compare-before-save check is pinned there, not in the unit tests.
+
+| Round | Mutants | Caught | Missed | Unviable |
+|---|---|---|---|---|
+| 1 (`--lib` only) | 293 | 146 | 100 | 47 |
+| 2 (`--lib --test two_writers`, with the tests below) | 293 | 173 | 73 | 47 |
+| 3 (`check_unchanged` only, with the file-gone test) | 5 | 5 | 0 | 0 |
+
+So 176 caught and 70 missed, 47 unviable. New tests: `key_derivation_costs_are_accepted_only_inside_their_bounds`, `debug_output_is_a_fixed_redacted_word`, `a_directory_is_an_io_error_and_only_a_missing_file_is_no_such_store`, `inspect_refuses_a_file_whose_nonce_or_ciphertext_is_not_hex`, `put_many_returns_each_new_version_and_stamps_a_real_time`, `a_passphrase_wrap_added_with_default_costs_opens_the_store`, and in `tests/two_writers.rs` `a_file_that_is_gone_or_unreadable_or_damaged_refuses_the_save_in_its_own_words`.
+
+**The 70 survivors, by reason:**
+
+- **66 are in code this build never compiled** (`cargo mutants` lists every function in the file, whatever its `cfg`): the macOS and Linux keystore wrap (`os::keystore`, feature `os-keystore`), the `systemd-creds` wrap, the non-Windows stand-ins for `os::protect` and `os::unprotect`, `os::is_private` for Unix, and the `try_wrap` arm for `systemd-creds`. A mutant there cannot fail a test that does not contain it, so these are *not* shown to be caught or missed by tests. They are exercised on the ubuntu CI job (`store_file_is_owner_only_on_unix` and the keystore and `systemd-creds` round trips); a mutation run on Linux with `--features os-keystore` is the way to measure them and has not been done.
+- **3 are the domain prefix in `os::restrict` (Windows ACL)**: the guard `!d.is_empty()` decides whether the account is written `DOMAIN\user` or `user`. `icacls` resolves both spellings to the same account, so the resulting ACL is the same and the ACL test cannot tell them apart. Equivalent.
+- **1 is `from_hex`, `|` replaced by `^`** in `nib(a) << 4 | nib(b)`: the two operands never share a set bit, so both operators give the same byte. Equivalent.
+
 ## Not yet run
 
-`src/store.rs`, `src/cloudflare.rs`, `secretant-mcp` and the command line (`src/main.rs`). Each is a separate run of the command above; add its table here when it finishes.
+`src/store.rs` on Linux with `--features os-keystore`, `src/cloudflare.rs`, `secretant-mcp` and the command line (`src/main.rs`). Each is a separate run of the command above; add its table here when it finishes.
