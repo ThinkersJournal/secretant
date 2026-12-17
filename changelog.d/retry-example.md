@@ -1,3 +1,3 @@
-kind: README example: retry when a save is refused as changed
+kind: Docs: retry example, writers and delete decisions, upgrade notes
 ---
-The README now shows a small retry loop for a service that writes: on `StoreError::Changed`, open the store again and repeat the change. The example runs as a doctest.
+The README shows a bounded retry on `StoreError::Changed` that runs as a doctest. `docs/DESIGN.md` records how several programs share a store file and that v1 has no delete. `UPGRADING.md` lists what changes from 0.2.6 to 0.2.18. Docs only; no behaviour change.
