@@ -50,6 +50,21 @@ echo -n 's3cret' | secretant --passphrase-env put API_TOKEN
 secretant --passphrase-env run API_TOKEN -- my-program   # the value is in the program's environment only
 ```
 
+Notes for a first run:
+- `secretant init` asks on the terminal; from a script or an agent (no terminal) give the passphrase with `--passphrase-env NAME` (or `--passphrase-stdin`), for example `secretant --passphrase-env init`. On success `init` prints nothing. Next to the store file it keeps `store.json.prev`, the previous generation of the same encrypted store.
+- The store file is `--store PATH`, else the environment variable `SECRETANT_STORE`, else `%APPDATA%\secretant\store.json` on Windows and `$XDG_CONFIG_HOME/secretant/store.json` (`~/.config/secretant/store.json`) elsewhere.
+- In the library, `FileStore::create` needs the target file to be absent, every `put` is written to disk before it returns, and `SecretReader::get(..)?.expose()` gives the value as bytes (`&[u8]`).
+- Delivery reads a JSON manifest. Each placement writes the whole value to a file, or one `VAR=value` line to an env file:
+
+```json
+{"placements": [
+  {"name": "API_TOKEN", "file": "/run/app/api-token"},
+  {"name": "API_TOKEN", "env_file": "/run/app/app.env", "var": "API_TOKEN"}
+]}
+```
+
+  `secretant deliver plan manifest.json` shows what would happen, `apply` does it, `verify` compares; none prints a value.
+
 `secretant --help` lists every command: `init put rotate get list run backup restore-test restore doctor export import deliver cloudflare`.
 
 ## What is in it
