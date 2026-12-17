@@ -485,6 +485,106 @@ mod tests {
     }
 
     #[test]
+    fn each_error_class_has_its_own_fixed_sentence() {
+        assert_eq!(
+            DeliverError::Io.to_string(),
+            "a target could not be read or written"
+        );
+        assert_eq!(
+            DeliverError::ParentMissing.to_string(),
+            "the target's parent directory does not exist"
+        );
+        assert_eq!(
+            DeliverError::Unsupported.to_string(),
+            "the value does not fit that kind of target"
+        );
+    }
+
+    #[test]
+    fn a_bare_file_name_has_no_parent_directory_to_miss() {
+        let r = rig();
+        let bare = Placement {
+            name: NAME.into(),
+            target: Target::File(PathBuf::from("secretant-bare-name-never-written.out")),
+        };
+        assert_eq!(
+            plan(&r.store, &r.ledger(), &[bare])[0].1,
+            Action::Create,
+            "a path with no directory part is not blocked"
+        );
+    }
+
+    #[test]
+    fn a_directory_in_place_of_a_file_is_an_error_never_taken_for_absence() {
+        let r = rig();
+        let dir_as_ledger = r.dir.path().join("a-directory");
+        fs::create_dir(&dir_as_ledger).unwrap();
+        assert!(matches!(
+            Ledger::open(&dir_as_ledger),
+            Err(DeliverError::Io)
+        ));
+        let file_target = Placement {
+            name: NAME.into(),
+            target: Target::File(dir_as_ledger.clone()),
+        };
+        let env_target = Placement {
+            name: NAME.into(),
+            target: Target::EnvFile {
+                path: dir_as_ledger,
+                var: "DATABASE_URL".into(),
+            },
+        };
+        let l = r.ledger();
+        assert_eq!(
+            verify(&r.store, &l, &[file_target, env_target.clone()]),
+            vec![(0, State::Unreadable), (1, State::Unreadable)]
+        );
+        let mut l = r.ledger();
+        assert_eq!(
+            apply(&r.store, &mut l, &[env_target])[0].result,
+            Err(DeliverError::Io)
+        );
+    }
+
+    #[test]
+    fn the_ledger_reports_and_updates_what_was_placed() {
+        let mut r = rig();
+        let (f, e) = (r.file(), r.env());
+        let mut l = r.ledger();
+        assert!(l.entries().is_empty());
+        assert_eq!(l.version(&f), None);
+        apply(&r.store, &mut l, &[f.clone(), e.clone()]);
+        assert_eq!(
+            l.entries(),
+            vec![
+                (NAME.to_string(), f.target.key(), 1),
+                (NAME.to_string(), e.target.key(), 1)
+            ]
+        );
+        assert_eq!(l.version(&f), Some(1));
+        // A lookup needs both the name and the target to match.
+        assert_eq!(l.version_by(NAME, "file:somewhere-else"), None);
+        assert_eq!(l.version_by("other_name", &f.target.key()), None);
+        // Placing a newer version updates the same record, never adds one.
+        r.rotate(V2);
+        apply(&r.store, &mut l, &[f.clone(), e]);
+        assert_eq!(l.entries().len(), 2);
+        assert_eq!(l.version(&f), Some(2));
+        // The record is on disk: a reopened ledger agrees.
+        assert_eq!(Ledger::open(&l.path).unwrap().entries(), l.entries());
+    }
+
+    #[test]
+    fn a_variable_name_must_be_a_plain_identifier() {
+        for ok in ["A", "DATABASE_URL", "_x", "a1", "X_9"] {
+            assert!(valid_var(ok), "{ok}");
+        }
+        for bad in ["", "1A", "A-B", "A B", "A=B", "A.B"] {
+            assert!(!valid_var(bad), "{bad:?}");
+        }
+    }
+
+    #[test]
     fn plan_and_apply_agree_when_the_parent_directory_is_missing() {
         let r = rig();
         let missing = Placement {
