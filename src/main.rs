@@ -180,6 +180,10 @@ fn main() -> ExitCode {
             eprintln!("secretant: {t}");
             ExitCode::from(1)
         }
+        Err(Fail::Detail(t)) => {
+            eprintln!("secretant: {t}");
+            ExitCode::from(1)
+        }
     }
 }
 
@@ -193,6 +197,8 @@ enum Fail {
     Usage,
     Store(StoreError),
     Text(&'static str),
+    /// A sentence built from names and positions only, never from a value in the input.
+    Detail(String),
 }
 
 impl From<StoreError> for Fail {
@@ -709,6 +715,84 @@ fn deliver_fail(e: DeliverError) -> Fail {
     }
 }
 
+/// What a manifest must hold: its top-level string fields and its one list of entries (each a name
+/// and the fields that entry takes). Used only to word an error, from names and positions.
+struct Shape {
+    strings: &'static [&'static str],
+    list: &'static str,
+    entry_strings: &'static [&'static str],
+    entry_required: &'static [&'static str],
+}
+
+const DELIVER_SHAPE: Shape = Shape {
+    strings: &[],
+    list: "placements",
+    entry_strings: &["name", "file", "env_file", "var"],
+    entry_required: &["name"],
+};
+
+#[cfg(feature = "cloudflare")]
+const CLOUDFLARE_SHAPE: Shape = Shape {
+    strings: &["account_id", "script", "token"],
+    list: "secrets",
+    entry_strings: &["name", "var"],
+    entry_required: &["name", "var"],
+};
+
+/// Say what is wrong with a manifest that did not parse. The sentence is built only from the names in
+/// `shape` and from positions (line, column, list index); nothing the file holds is copied into it,
+/// so a value that landed in the wrong field cannot come out in an error.
+fn manifest_problem(bytes: &[u8], shape: &Shape) -> String {
+    let doc: serde_json::Value = match serde_json::from_slice(bytes) {
+        Ok(v) => v,
+        Err(e) => {
+            return format!(
+                "the manifest is not valid JSON (line {}, column {})",
+                e.line(),
+                e.column()
+            );
+        }
+    };
+    let Some(top) = doc.as_object() else {
+        return "the manifest is not valid: the top level must be an object".to_string();
+    };
+    for key in shape.strings {
+        match top.get(*key) {
+            Some(serde_json::Value::String(_)) => {}
+            Some(_) => return format!("the manifest is not valid: \"{key}\" must be a string"),
+            None => return format!("the manifest is not valid: \"{key}\" is missing"),
+        }
+    }
+    let list = shape.list;
+    let Some(entries) = top.get(list) else {
+        return format!("the manifest is not valid: it needs a top-level \"{list}\" list");
+    };
+    let Some(entries) = entries.as_array() else {
+        return format!("the manifest is not valid: \"{list}\" must be a list");
+    };
+    for (i, entry) in entries.iter().enumerate() {
+        let Some(obj) = entry.as_object() else {
+            return format!("the manifest is not valid: {list}[{i}] must be an object");
+        };
+        for key in shape.entry_required {
+            if !obj.contains_key(*key) {
+                return format!("the manifest is not valid: {list}[{i}] needs \"{key}\"");
+            }
+        }
+        for key in shape.entry_strings {
+            match obj.get(*key) {
+                None | Some(serde_json::Value::String(_)) => {}
+                Some(_) => {
+                    return format!(
+                        "the manifest is not valid: {list}[{i}] \"{key}\" must be a string"
+                    );
+                }
+            }
+        }
+    }
+    "the manifest is not valid".to_string()
+}
+
 #[derive(serde::Deserialize)]
 struct ManifestFile {
     placements: Vec<ManifestEntry>,
@@ -724,15 +808,20 @@ struct ManifestEntry {
 
 fn read_manifest(path: &str) -> Result<Vec<Placement>, Fail> {
     let bytes = std::fs::read(path).map_err(|_| Fail::Text("the manifest could not be read"))?;
-    let m: ManifestFile =
-        serde_json::from_slice(&bytes).map_err(|_| Fail::Text("the manifest is not valid"))?;
+    let m: ManifestFile = serde_json::from_slice(&bytes)
+        .map_err(|_| Fail::Detail(manifest_problem(&bytes, &DELIVER_SHAPE)))?;
     m.placements
         .into_iter()
-        .map(|e| {
+        .enumerate()
+        .map(|(i, e)| {
             let target = match (e.file, e.env_file, e.var) {
                 (Some(p), None, None) => Target::File(p),
                 (None, Some(path), Some(var)) => Target::EnvFile { path, var },
-                _ => return Err(Fail::Text("the manifest is not valid")),
+                _ => {
+                    return Err(Fail::Detail(format!(
+                        "the manifest is not valid: placements[{i}] needs either \"file\" alone, or \"env_file\" together with \"var\""
+                    )));
+                }
             };
             Ok(Placement {
                 name: e.name,
@@ -764,8 +853,8 @@ type CfPlan = (CloudflareWorker, String, Vec<(String, String)>);
 #[cfg(feature = "cloudflare")]
 fn read_cf_manifest(path: &str) -> Result<CfPlan, Fail> {
     let bytes = std::fs::read(path).map_err(|_| Fail::Text("the manifest could not be read"))?;
-    let m: CfManifest =
-        serde_json::from_slice(&bytes).map_err(|_| Fail::Text("the manifest is not valid"))?;
+    let m: CfManifest = serde_json::from_slice(&bytes)
+        .map_err(|_| Fail::Detail(manifest_problem(&bytes, &CLOUDFLARE_SHAPE)))?;
     let worker = CloudflareWorker::new(m.account_id, m.script);
     Ok((
         worker,
