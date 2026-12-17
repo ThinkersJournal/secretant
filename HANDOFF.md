@@ -1,19 +1,21 @@
 # SecretAnt lane HANDOFF
 
-Rewritten 2026-12-06 by the lane. Current state only; history is in git.
+Rewritten 2026-12-17 by the lane. Current state only; history is in git.
 
 ## State
 - Repo ThinkersJournal/secretant. Cluster PM pm-ants; [READY] to pm-assist cc pm-ants.
-- main fc7665ff (0.2.11). PR #52 open on lane/secretant-d13 (dependency refresh; lane-state held 0.36 by with-secret 0.18, named in ROADMAP). Worktree secretant-wt-lane holds untracked .releaseant/ and supertool (ask before removing).
-- 2026-12-06 tasks from pm-ants both ANSWERED by [FINDING]: #14 (empty passphrase) already fixed on main since #19, test tests/cli.rs an_empty_passphrase_is_refused_by_init_and_by_every_unlock passes; crates.io 0.0.2 is a placeholder (no CLI, no FileStore). Nothing owed.
-- Known unverified: "wiped on drop" has no test; Unix owner-only test not run by the lane; Hello approver fake-tested only. easyants-card.toml pins `cargo add secretant@0.2.1`.
+- main 7e05c3d (0.2.15 per the gate): deps at latest (lane-state 0.39.5, with-secret/user-request 0.19.3), `audit` feature in secretant-mcp, `StoreError::Changed` (a save from an out-of-date FileStore handle is refused), wipe-on-drop test (mutation-checked), 10-line hub card example, coderipper pinned to 0.52.4.
+- Worktree secretant-wt-lane holds untracked .releaseant/ and supertool, so it is not removed (ask before removing).
+- Verified since the last HANDOFF: "wiped on drop" now has tests/wipe_on_drop.rs; the Unix owner-only tests (`store::tests::store_file_is_owner_only_on_unix`, `deliver::tests::delivered_files_are_owner_only_and_loosening_is_reported`) run and pass on the ubuntu CI job. Still unverified: the Windows Hello approver is fake-tested only.
+- Public-wording rule (PM, 2026-12-17): a finding about a flaw stays in a private note until its fix ships; PR bodies, tests, comments and fragments are neutral from the first push (no "lost", "overwrite", "silent").
 - Remote lane/secretant (old, fcbd0a5) is audited safe-to-delete; delete was denied by the classifier: needs the user. Do not delete it yourself.
 - TODO: read the advisory `portfolio` job at the pin; disposition any new Medium.
 
 ## WAIT
-PR #52 gate (pm-assist). After it merges: start AuditAnt row 3 as option A (secretant-mcp record to auditant 0.3.1, behind a feature) unless pm-ants answers B to my [ASK].
+None. This refresh PR (docs only) goes to the gate.
 
-## Next rows (pm-ants [TASK] audit-rows 2026-12-16, one PR per window)
-2 dependency refresh (windows-sys 0.101, configurant newer, rmcp; semver-checks); 3 AuditAnt adoption (auditant 0.3.1); 4 webservant ROADMAP row 7: say what API it needs; 5 fresh-eyes trial + mutation run; 6 Unix perms + README tests; 7 ROADMAP+HANDOFF refresh; 8 configurant/webhostant re-verification. Ask pm-ants: CHANGELOG.md line 137 still names patent numbers (history, left alone).
+## Next rows (pm-ants audit-rows 2026-12-16)
+5 fresh-eyes trial + mutation run on the current version (audit module mutation done); 8 configurant/webhostant re-verification (check consumers still build against the latest secretant). Row 4 (webservant row 7) answered by [FINDING]; its fix landed as `StoreError::Changed`. Re-check the lane-state pin each PR window only if with-secret/user-request lag again.
+
 ## Rules that bite
-Never print a secret value in tests/logs. Crates.io deps only. Sonnet only. Never `gh auth switch`. Sign PR text `— lane: secretant`. One PR per project per day. Write Windows files with the Write tool. Gates before [READY]: fmt, clippy default and --all-features, `RUSTDOCFLAGS="-D warnings" cargo doc --locked --no-deps` (also --all-features), deny, tests. One changelog fragment per PR. Ack every synapse message; message values have no spaces. No public text naming an unfixed flaw.
+Never print a secret value in tests/logs. Crates.io deps only. Sonnet only. Never `gh auth switch`. Sign PR text `— lane: secretant`. One PR per project per day. Write Windows files with the Write tool. Gates before [READY]: fmt, clippy default and --all-features, `RUSTDOCFLAGS="-D warnings" cargo doc --locked --no-deps` (also --all-features), deny, tests. One changelog fragment per PR. Ack every synapse message; message values have no spaces. No public text naming an unfixed flaw. Build via `python C:/Projects/tools/build-slot.py -- cargo ...`.
