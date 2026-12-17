@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.2.15] — A save from an out-of-date FileStore handle is refused
+
+`FileStore` remembers the file image it last read or wrote, and a save now returns the new `StoreError::Changed` when the file on disk is a different image: nothing is written and the caller reopens the store and repeats the change. `StoreError` is `#[non_exhaustive]`, so the new variant is not a breaking change; `ReadError` maps it to `Unreachable`. The check and the rename are two steps, so two saves at the very same instant can still race (stated in the README). `tests/two_writers.rs` covers the refusal, the retry and repeated writes by one handle.
+
 ## [0.2.14] — with-secret, user-request and lane-state at their latest
 
 `secretant-mcp` now uses `with-secret` 0.19.3, `user-request` 0.19.3 and `lane-state` 0.39.5, so the whole workspace is on the newest published versions and only one `lane-state` is built. No behaviour change.

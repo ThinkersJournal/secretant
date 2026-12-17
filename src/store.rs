@@ -68,6 +68,9 @@ pub enum StoreError {
     BadName,
     /// The operating system refused a file operation.
     Io,
+    /// The store file was changed by something else since this handle read or wrote it, so this handle's
+    /// copy is out of date. Nothing was written; open the store again and repeat the change.
+    Changed,
 }
 
 impl fmt::Display for StoreError {
@@ -91,6 +94,7 @@ impl fmt::Display for StoreError {
             StoreError::LastWrap => "the last way to open the store cannot be removed; add another way first",
             StoreError::BadName => "the name is empty or contains a control character; use printable characters",
             StoreError::Io => "a file operation failed; check the path and its permissions",
+            StoreError::Changed => "the store file was changed by another program since it was opened; open it again and repeat the change",
         })
     }
 }
@@ -495,6 +499,9 @@ pub struct FileStore {
     data_key: Zeroizing<[u8; KEY_LEN]>,
     wraps: Vec<Wrap>,
     payload: Contents,
+    /// The nonce of the file image this handle last read or wrote (each save draws a fresh one), so a
+    /// save can tell the file was replaced by another writer in between. Not secret.
+    generation: String,
 }
 
 impl fmt::Debug for FileStore {
@@ -528,11 +535,12 @@ impl FileStore {
         }
         let data_key = Zeroizing::new(random::<KEY_LEN>()?);
         let wrap = passphrase_wrap(passphrase, &data_key, kdf)?;
-        let store = Self {
+        let mut store = Self {
             path,
             data_key,
             wraps: vec![wrap],
             payload: Contents::default(),
+            generation: String::new(),
         };
         store.save()?;
         Ok(store)
@@ -578,6 +586,7 @@ impl FileStore {
             data_key,
             wraps: image.wraps,
             payload,
+            generation: image.nonce,
         })
     }
 
@@ -895,7 +904,12 @@ impl FileStore {
 
     /// Write the whole store: new file beside the old one, flushed, then renamed
     /// into place, keeping the previous generation as `<path>.prev`.
-    fn save(&self) -> Result<(), StoreError> {
+    ///
+    /// Refuses with [`StoreError::Changed`] when the file on disk is no longer the image this handle last
+    /// read or wrote. The check and the rename are two steps, so two saves at the very same instant can
+    /// still race; this catches a stale handle, not a simultaneous one.
+    fn save(&mut self) -> Result<(), StoreError> {
+        self.check_unchanged()?;
         let nonce = random::<NONCE_LEN>()?;
         let plain =
             Zeroizing::new(serde_json::to_vec(&self.payload).map_err(|_| StoreError::Corrupt)?);
@@ -920,7 +934,27 @@ impl FileStore {
             fs::rename(&self.path, &prev).map_err(|_| StoreError::Io)?;
         }
         fs::rename(&tmp, &self.path).map_err(|_| StoreError::Io)?;
+        self.generation = to_hex(&nonce);
         Ok(())
+    }
+
+    /// Is the file still the image this handle last read or wrote? A handle that has not written yet has
+    /// no generation and no file to compare.
+    fn check_unchanged(&self) -> Result<(), StoreError> {
+        if self.generation.is_empty() {
+            return Ok(());
+        }
+        let bytes = match fs::read(&self.path) {
+            Ok(b) => b,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Err(StoreError::Changed),
+            Err(_) => return Err(StoreError::Io),
+        };
+        let on_disk: FileImage = serde_json::from_slice(&bytes).map_err(|_| StoreError::Corrupt)?;
+        if on_disk.nonce == self.generation {
+            Ok(())
+        } else {
+            Err(StoreError::Changed)
+        }
     }
 
     fn versions(&self, name: &str) -> Result<&Vec<Version>, StoreError> {
