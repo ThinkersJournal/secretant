@@ -94,6 +94,7 @@ impl From<StoreError> for ReadError {
             | StoreError::DuplicateWrap
             | StoreError::LastWrap
             | StoreError::NoSuchStore
+            | StoreError::Changed
             | StoreError::Io => ReadError::Unreachable,
         }
     }
