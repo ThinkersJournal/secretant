@@ -1747,6 +1747,114 @@ mod tests {
     }
 
     #[test]
+    fn key_derivation_costs_are_accepted_only_inside_their_bounds() {
+        let k = |m_kib, t, p| KdfParams { m_kib, t, p }.acceptable();
+        assert!(k(8, 1, 1));
+        assert!(k(128, 1, 16));
+        assert!(k(1024 * 1024, 20, 1));
+        assert!(!k(127, 1, 16), "memory must be at least 8 KiB per lane");
+        assert!(!k(1024 * 1024 + 1, 1, 1));
+        assert!(!k(8, 21, 1));
+        assert!(!k(8, 0, 1));
+        assert!(!k(8, 1, 0));
+        assert!(!k(1024, 1, 17));
+    }
+
+    #[test]
+    fn debug_output_is_a_fixed_redacted_word() {
+        let dir = tempfile::tempdir().unwrap();
+        let s = new_store(&dir);
+        assert_eq!(format!("{s:?}"), "FileStore(<redacted>)");
+    }
+
+    #[test]
+    fn a_directory_is_an_io_error_and_only_a_missing_file_is_no_such_store() {
+        let dir = tempfile::tempdir().unwrap();
+        let a_dir = dir.path().join("a-directory");
+        fs::create_dir(&a_dir).unwrap();
+        assert_eq!(
+            FileStore::open(&a_dir, &pass("pw")).err(),
+            Some(StoreError::Io)
+        );
+        assert_eq!(FileStore::inspect(&a_dir).err(), Some(StoreError::Io));
+        assert_eq!(
+            FileStore::inspect(dir.path().join("none")).err(),
+            Some(StoreError::NoSuchStore)
+        );
+    }
+
+    #[test]
+    fn inspect_refuses_a_file_whose_nonce_or_ciphertext_is_not_hex() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("s.secretant");
+        drop(new_store(&dir));
+        assert!(FileStore::inspect(&path).is_ok());
+        let good: serde_json::Value = serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
+        for field in ["nonce", "ciphertext"] {
+            let mut bad = good.clone();
+            bad[field] = serde_json::json!("not-hex");
+            fs::write(&path, serde_json::to_vec(&bad).unwrap()).unwrap();
+            assert_eq!(
+                FileStore::inspect(&path).err(),
+                Some(StoreError::Corrupt),
+                "{field}"
+            );
+        }
+    }
+
+    #[test]
+    fn put_many_returns_each_new_version_and_stamps_a_real_time() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut s = new_store(&dir);
+        let item = |n: &str, v: &str| {
+            (
+                n.to_string(),
+                SecretValue::from_string(v.into()),
+                BTreeMap::from([("k".to_string(), "m".to_string())]),
+            )
+        };
+        assert_eq!(
+            s.put_many(vec![item("A", "1"), item("B", "1")]).unwrap(),
+            vec![1, 1]
+        );
+        assert_eq!(
+            s.put_many(vec![item("A", "2"), item("B", "2")]).unwrap(),
+            vec![2, 2]
+        );
+        let (at, meta) = s.version_info("A", 2).unwrap();
+        assert!(at > 1_700_000_000, "a real clock reading, not 0 or 1: {at}");
+        assert_eq!(meta.get("k").map(String::as_str), Some("m"));
+        assert_eq!(s.version_info("A", 3).err(), Some(StoreError::NotFound));
+        assert_eq!(s.version_info("none", 1).err(), Some(StoreError::NotFound));
+    }
+
+    #[test]
+    fn a_passphrase_wrap_added_with_default_costs_opens_the_store() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("s.secretant");
+        let mut s = new_store(&dir);
+        s.put("A", SecretValue::from_string("v".into()), BTreeMap::new())
+            .unwrap();
+        s.add_passphrase_wrap(&pass("second")).unwrap();
+        assert_eq!(
+            FileStore::open(&path, &pass("second"))
+                .unwrap()
+                .get("A")
+                .unwrap()
+                .expose(),
+            b"v"
+        );
+        assert_eq!(
+            FileStore::open(&path, &pass("pw"))
+                .unwrap()
+                .get("A")
+                .unwrap()
+                .expose(),
+            b"v"
+        );
+    }
+
+    #[test]
     fn create_refuses_to_overwrite_and_open_reports_missing() {
         let dir = tempfile::tempdir().unwrap();
         let _created = new_store(&dir);
