@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.2.20] — Delivery says which target failed and why; plan no longer says create for an unwritable target
+
+`secretant deliver` now prints the target path after a failure, says "the target's parent directory does not exist" when that is the cause, and `plan` reports such a placement as `blocked` (exit 1) instead of `create`, so plan and apply agree. On Windows a Git Bash style path such as `/c/Users/...` in a manifest is named as the problem. `Action` gains `Blocked` and `DeliverError` gains `ParentMissing` (both `#[non_exhaustive]`). Behaviour change: `deliver plan` now exits 1 when a placement is blocked (it exited 0 before), so a script that ran `plan` and trusted exit 0 sees the failure earlier. No value is ever printed.
+
+The README also now says that `init` needs a terminal (with the scriptable form beside it), when `store.json.prev` appears, which optional features exist, why a value as an argument is refused, and that `deliver` targets need native paths and existing parent directories; `docs/FRESH-EYES-TRIAL.md` records the repeat of the trial against the published 0.2.18.
+
 ## [0.2.19] — Docs: retry example, writers and delete decisions, upgrade notes
 
 The README shows a bounded retry on `StoreError::Changed` that runs as a doctest. `docs/DESIGN.md` records how several programs share a store file and that v1 has no delete. `UPGRADING.md` lists what changes from 0.2.6 to 0.2.18. Docs only; no behaviour change.

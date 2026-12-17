@@ -37,7 +37,8 @@ pub enum Target {
 }
 
 impl Target {
-    fn path(&self) -> &Path {
+    /// The file this target writes.
+    pub fn path(&self) -> &Path {
         match self {
             Target::File(p) | Target::EnvFile { path: p, .. } => p,
         }
@@ -68,6 +69,8 @@ pub enum DeliverError {
     Store(StoreError),
     /// The target could not be read or written; it was left as it was.
     Io,
+    /// The target's parent directory does not exist; nothing was written.
+    ParentMissing,
     /// The value cannot be written to that kind of target (a line break or a
     /// byte that is not text in an environment file, or a bad variable name).
     Unsupported,
@@ -84,6 +87,9 @@ impl std::fmt::Display for DeliverError {
         match self {
             DeliverError::Store(e) => e.fmt(f),
             DeliverError::Io => f.write_str("a target could not be read or written"),
+            DeliverError::ParentMissing => {
+                f.write_str("the target's parent directory does not exist")
+            }
             DeliverError::Unsupported => f.write_str("the value does not fit that kind of target"),
         }
     }
@@ -119,6 +125,17 @@ pub enum Action {
     Update,
     /// Nothing to do.
     Unchanged,
+    /// `apply` would fail: the target's parent directory does not exist.
+    Blocked,
+}
+
+/// Whether a target cannot be written because its parent directory is missing.
+/// `plan` and `apply` both ask this, so they agree.
+fn parent_missing(path: &Path) -> bool {
+    match path.parent() {
+        Some(d) if !d.as_os_str().is_empty() => !d.is_dir(),
+        _ => false,
+    }
 }
 
 /// The result of one placement in [`apply`].
@@ -339,6 +356,7 @@ pub fn plan(store: &dyn Store, ledger: &Ledger, placements: &[Placement]) -> Vec
         .map(|(i, p)| {
             let a = match state_of(store, ledger, p) {
                 State::InSync => Action::Unchanged,
+                _ if parent_missing(p.target.path()) => Action::Blocked,
                 State::Missing => Action::Create,
                 _ => Action::Update,
             };
@@ -360,6 +378,9 @@ pub fn apply(store: &dyn Store, ledger: &mut Ledger, placements: &[Placement]) -
                 let info = store.describe(&p.name)?;
                 let value = store.get(&p.name)?;
                 let content = render(p, &value)?;
+                if parent_missing(p.target.path()) {
+                    return Err(DeliverError::ParentMissing);
+                }
                 write_private_atomic(p.target.path(), &content).map_err(|_| DeliverError::Io)?;
                 ledger.record(p, info.latest)?;
                 Ok(info.latest)
@@ -461,6 +482,32 @@ mod tests {
             format!("DATABASE_URL={V1}\n")
         );
         assert_eq!(plan(&r.store, &l, &ps)[0].1, Action::Unchanged);
+    }
+
+    #[test]
+    fn plan_and_apply_agree_when_the_parent_directory_is_missing() {
+        let r = rig();
+        let missing = Placement {
+            name: NAME.into(),
+            target: Target::File(r.dir.path().join("no-such-dir").join("out.secret")),
+        };
+        let ok = r.file();
+        let ps = [missing, ok];
+        let mut l = r.ledger();
+        // The plan says the first would fail, never "create" ...
+        assert_eq!(
+            plan(&r.store, &l, &ps),
+            vec![(0, Action::Blocked), (1, Action::Create)]
+        );
+        // ... and apply agrees: the first fails with the named cause, the second is placed.
+        let out = apply(&r.store, &mut l, &ps);
+        assert_eq!(out[0].result, Err(DeliverError::ParentMissing));
+        assert_eq!(out[1].result, Ok(1));
+        assert!(!r.dir.path().join("no-such-dir").exists());
+        // Once the directory exists, plan and apply agree the other way.
+        fs::create_dir(r.dir.path().join("no-such-dir")).unwrap();
+        assert_eq!(plan(&r.store, &l, &ps)[0].1, Action::Create);
+        assert_eq!(apply(&r.store, &mut l, &ps)[0].result, Ok(1));
     }
 
     #[test]

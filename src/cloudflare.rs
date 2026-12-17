@@ -335,6 +335,7 @@ pub fn verify(
                 Ok((Action::Create, _)) => State::Missing,
                 Ok((Action::Unchanged, _)) => State::InSync,
                 Ok((Action::Update, _)) => State::Stale,
+                Ok((Action::Blocked, _)) => State::Unreadable,
             };
             (i, st)
         })
