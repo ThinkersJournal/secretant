@@ -29,10 +29,6 @@ Smallest set that lets ConfigurAnt publish its adapter (rows 1-3) and lets the H
 | 10 [3] | SecretAnt's own ConfigurAnt schema and the cycle check | 3; 2026-11-19: ConfigurAnt 0.7.2 is on crates.io; `configurant.toml` and `tests/own_schema.rs` done (settings that exist today; the rest of DESIGN 6.1 as each is built) |
 | 11 [8] | Adopt RedactAnt and AuditAnt when published | those; 2026-11-19: RedactAnt 0.1.2 is published and already used by `SecretValue`; AuditAnt is only a 0.0.0 placeholder on crates.io, so that half is blocked on its lane |
 
-## Held dependencies (2026-12-17)
-
-- **`lane-state` held at 0.36 (crates.io has 0.39.5), blocker: `with-secret` 0.18.0 and `user-request` 0.18.0 (both newest on crates.io) each require `lane-state ^0.36.2`.** Resolver line (`cargo tree --locked -i lane-state --features hello -p secretant-mcp`): `lane-state v0.36.4`, reached from `secretant-mcp`, `user-request v0.18.0` and `with-secret v0.18.0`. At 0.39.5 the build fails in `crates/secretant-mcp/src/hello.rs` (two incompatible `LaneState` types). Release when both crates require a newer `lane-state`; owner of those crates: asked of the PM by pm-ants.
-
 ## NOT in v1
 
 - Web interface (needs HTTPAnt, APIAnt, WebHostAnt, none built); D7 A puts it last.
