@@ -435,6 +435,42 @@ mod tests {
         assert!(found.iter().all(|x| x.check != Check::Opens));
     }
 
+    fn kdf_level(params: KdfParams) -> Level {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("k.secretant");
+        FileStore::create_with_params(&path, &pass(), params).unwrap();
+        doctor(&path, None)
+            .iter()
+            .find(|x| x.check == Check::KdfCost)
+            .unwrap()
+            .level
+    }
+
+    #[test]
+    fn the_key_derivation_floor_is_exactly_19_mib_and_two_passes() {
+        let floor = |m_kib, t| KdfParams { m_kib, t, p: 1 };
+        // At the floor: fine. One step below either number: a warning.
+        assert_eq!(kdf_level(floor(19 * 1024, 2)), Level::Info);
+        assert_eq!(kdf_level(floor(19 * 1024 - 1, 2)), Level::Warn);
+        assert_eq!(kdf_level(floor(19 * 1024, 1)), Level::Warn);
+        // Enough passes with little memory, and the reverse, are both short.
+        assert_eq!(kdf_level(floor(64, 2)), Level::Warn);
+        assert_eq!(kdf_level(floor(2000, 2)), Level::Warn);
+    }
+
+    #[test]
+    fn a_store_with_no_way_to_open_it_is_a_failure() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = make(dir.path());
+        let mut json: serde_json::Value =
+            serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
+        json["wraps"] = serde_json::json!([]);
+        fs::write(&path, serde_json::to_vec(&json).unwrap()).unwrap();
+        let found = doctor(&path, None);
+        let wraps = found.iter().find(|x| x.check == Check::Wraps).unwrap();
+        assert_eq!(wraps.level, Level::Fail);
+    }
+
     #[test]
     fn doctor_finds_damage_loose_permissions_and_leftovers() {
         let dir = tempfile::tempdir().unwrap();

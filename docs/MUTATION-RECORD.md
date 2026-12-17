@@ -23,6 +23,15 @@ Round 1 survivors and the test that now catches each:
 1. `state_of`: `v < info.latest` to `v <= info.latest`. When the ledger's recorded version equals the latest, the stored "old" value is the latest value, and the earlier check has already returned for a target that holds it; so `Drifted` comes out either way. Equivalent.
 2. `render`: the `NotFound` guard replaced by `true` for reading an existing env file. Every read that fails for another reason (a directory in the way, no permission) also fails the write that follows, with the same `DeliverError::Io`; the one difference would be a file that can be written but not read, which the test machine cannot make portably. Equivalent in practice.
 
+## `src/maintain.rs` (2026-12-17)
+
+| Round | Mutants | Caught | Missed | Unviable |
+|---|---|---|---|---|
+| 1 | 22 | 11 | 7 | 4 |
+| 2, with the tests below | 22 | 18 | 0 | 4 |
+
+Round 1 survivors: the key-derivation floor `19 * 1024` (two operator changes) and the four comparison and guard changes of the floor test, and the "no way to open the store" arm. Caught by `the_key_derivation_floor_is_exactly_19_mib_and_two_passes` (exact floor, one step below each number, and each number alone) and `a_store_with_no_way_to_open_it_is_a_failure` (a store file whose wrap list is emptied by hand). No survivors left.
+
 ## Not yet run
 
-`src/store.rs`, `src/maintain.rs`, `src/cloudflare.rs`, `secretant-mcp` and the command line (`src/main.rs`). Each is a separate run of the command above; add its table here when it finishes.
+`src/store.rs`, `src/cloudflare.rs`, `secretant-mcp` and the command line (`src/main.rs`). Each is a separate run of the command above; add its table here when it finishes.
