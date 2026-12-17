@@ -17,7 +17,7 @@ cargo add secretant
 cargo add tempfile
 ```
 
-`cargo add` may print `Features: - cloudflare`: that lists the optional Cloudflare feature, which stays **off** unless you ask for it (`cargo add secretant --features cloudflare`).
+`cargo add` may print a `Features:` list (`cloudflare`, `os-keystore`): these are optional and stay **off** unless you ask for them (for example `cargo add secretant --features cloudflare`).
 
 The two lines starting `# ` below are hidden on rendered pages; they wrap the example in `fn main() -> Result<(), Box<dyn std::error::Error>>` and create that directory.
 
@@ -44,7 +44,7 @@ assert_eq!(reader.get("API_TOKEN")?.expose(), b"s3cret");
 The same from the command line (the value is read from standard input or the terminal, never an argument):
 
 ```sh
-secretant init                       # asks for a new passphrase, twice, no echo
+secretant init                       # on a terminal: asks for a new passphrase, twice, no echo (no terminal: see the notes below)
 export SECRETANT_PASSPHRASE='the passphrase you chose'   # read only because --passphrase-env asks for it by name
 echo -n 's3cret' | secretant --passphrase-env put API_TOKEN
 secretant --passphrase-env run API_TOKEN -- my-program   # the value is in the program's environment only
@@ -88,7 +88,7 @@ assert_eq!(FileStore::open(&path, &pass)?.list().len(), 2);
 ```
 
 Notes for a first run:
-- `secretant init` asks on the terminal; from a script or an agent (no terminal) give the passphrase with `--passphrase-env NAME` (or `--passphrase-stdin`), for example `secretant --passphrase-env init`. On success `init` prints nothing. Next to the store file it keeps `store.json.prev`, the previous generation of the same encrypted store.
+- `secretant init` asks on the terminal; from a script or an agent (no terminal) give the passphrase with `--passphrase-env NAME` (or `--passphrase-stdin`), for example `secretant --passphrase-env init`. On success `init` prints nothing. After the first change (a `put`, say) a file `store.json.prev` appears next to the store file: the previous generation of the same encrypted store, as safe to keep as the store itself. Giving a value as a command-line argument (`put NAME value`) is refused with "wrong usage" on purpose: a value must come from standard input or the terminal, so it never lands in a shell history or process list.
 - The store file is `--store PATH`, else the environment variable `SECRETANT_STORE`, else `%APPDATA%\secretant\store.json` on Windows and `$XDG_CONFIG_HOME/secretant/store.json` (`~/.config/secretant/store.json`) elsewhere.
 - In the library, `FileStore::create` needs the target file to be absent, every `put` is written to disk before it returns, and `SecretReader::get(..)?.expose()` gives the value as bytes (`&[u8]`).
 - Delivery reads a JSON manifest. Each placement writes the whole value to a file, or one `VAR=value` line to an env file:
@@ -100,7 +100,7 @@ Notes for a first run:
 ]}
 ```
 
-  `secretant deliver plan manifest.json` shows what would happen, `apply` does it, `verify` compares; none prints a value.
+  Use native paths for your system (on Windows `C:/Users/you/app/token`, not a Git Bash `/c/...` path), and make sure each target's parent directory exists. `secretant deliver plan manifest.json` shows what would happen, `apply` does it, `verify` compares; none prints a value.
 
 `secretant --help` lists every command: `init put rotate get list run backup restore-test restore doctor export import deliver cloudflare`.
 

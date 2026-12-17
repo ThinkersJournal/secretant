@@ -13,3 +13,20 @@
 **Fixed in the README by the PR that records this trial:** the scriptable form of `init`; that `init` prints nothing and what `store.json.prev` is; the default store path on each platform and the `--store` / `SECRETANT_STORE` choices; that `create` needs the file absent, that every `put` is on disk before it returns, and that `expose()` gives bytes; and a worked `deliver` manifest with `plan`, `apply` and `verify`.
 
 **Not fixed here (for the cluster PM):** the manifest error says only "the manifest is not valid", without naming the field. That is a code change (the message must not echo manifest text); and the registry repeat of this trial, after the next publish, which will also show whether the README's `cargo add secretant` form matches the published API.
+
+## Registry repeat: secretant 0.2.18 from crates.io (2026-12-17)
+
+**Method.** A fresh Sonnet agent, README only (read from the registry copy of 0.2.18), `cargo add secretant@0.2.18`, the command-line binary from `cargo install secretant --version 0.2.18`. Tasks: the library example; the command line including `deliver` with the README manifest; the README's advice on a refused save; one "does not do" claim.
+
+| Task | Outcome |
+|---|---|
+| Library | Worked after one guess (the hidden `tempfile` setup lines); passed first time. |
+| Command line | `init`, `put`, `list`, `run` worked. `deliver` worked once the manifest used native Windows paths with existing parent directories; with Git Bash `/c/...` paths `apply` failed with a message that names neither the target nor the cause. |
+| Refused save | Worked after guessing: 0.2.18's README says only "open the store again and repeat the change" with no code (the retry example is added after 0.2.18). |
+| A "does not do" claim | Held: a value given as an argument is refused; the store and `.prev` hold no plaintext; a wrong passphrase prints no value. No secret appeared in any output other than the delivered files. |
+
+**Compared with the git-archive trial above:** `deliver` is now usable from the README (the first trial could not use it at all), and the manifest error names the field (0.2.18).
+
+**Fixed in the README by the PR that records this repeat:** the bare `secretant init` line now says it needs a terminal; `store.json.prev` appears after the first change, not at `init`; both optional features (`cloudflare`, `os-keystore`) are named; why a value as an argument is refused; native paths and existing parent directories for `deliver`.
+
+**Not fixed here (a code change, for the cluster PM):** the delivery error "a target could not be read or written" does not say which target or why, and `deliver plan` says "create" for a target whose parent directory is missing. Any new wording must name the target and the cause class, never a value.
