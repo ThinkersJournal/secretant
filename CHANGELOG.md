@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.2.23] — Tests for the doctor checks
+
+`cargo mutants` on `src/maintain.rs` missed 7 of 22 mutants (the key-derivation floor and a store with no wraps); two new tests catch them all, and `docs/MUTATION-RECORD.md` records both runs. Tests and docs only; no behaviour change.
+
 ## [0.2.22] — Tests for the delivery ledger and errors, and a mutation record
 
 `cargo mutants` on `src/deliver.rs` missed 22 of 106 mutants; new unit tests catch 20 of them, and `docs/MUTATION-RECORD.md` names the 2 left and why they cannot be told apart. Tests and docs only; no behaviour change.
