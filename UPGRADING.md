@@ -1,0 +1,16 @@
+# Upgrading
+
+## 0.2.6 to 0.2.18
+
+No breaking change in this range. Take it with `cargo update -p secretant` (or `cargo add secretant@0.2.18`).
+
+**New behaviour you may meet**
+- `StoreError` has a new variant, `Changed` (0.2.15). A save from a `FileStore` handle returns it when the store file is a different image from the one the handle last read or wrote; nothing is written. Open the store again and repeat the change. `StoreError` is `#[non_exhaustive]`, so a `match` already needs a wildcard arm; `SecretReader` reports it as `ReadError::Unreachable`. The README has a retry example.
+- `secretant deliver` and `secretant cloudflare` (0.2.18) say which field of a bad manifest is wrong, instead of one fixed sentence. Scripts that matched the old sentence "the manifest is not valid" still match its start.
+- `secretant-mcp` (not published) gained an off-by-default `audit` feature (0.2.13).
+
+**Dependencies moved** (0.2.12, 0.2.14): `windows-sys` 0.101, `rmcp` 3.15, `with-secret` and `user-request` 0.19.3, `lane-state` 0.39.5, `clap`, `getrandom`, `serde`, `zeroize`, `tokio`, and the keyring store crates. The `configurant` dev-dependency is at 0.14.1 (0.2.17). If you also depend on `lane-state`, one version of it is now enough in your tree.
+
+**Docs and examples**: `examples/quickstart.rs` is now a 12-line file (0.2.9) and the README has first-run notes, the store path per platform and a worked `deliver` manifest (0.2.17).
+
+Full list: `CHANGELOG.md`.

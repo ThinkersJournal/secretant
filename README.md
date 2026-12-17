@@ -50,6 +50,43 @@ echo -n 's3cret' | secretant --passphrase-env put API_TOKEN
 secretant --passphrase-env run API_TOKEN -- my-program   # the value is in the program's environment only
 ```
 
+A long-running service that writes should treat `StoreError::Changed` as "open again and repeat", not as a failure. The two handles below stand in for two programs; the second save is refused, and the retry reopens the store and succeeds:
+
+```rust
+use secretant::{FileStore, KdfParams, SecretValue, Store, StoreError};
+use std::collections::BTreeMap;
+use std::path::Path;
+
+fn put_with_retry(path: &Path, pass: &SecretValue, name: &str, value: &str) -> Result<(), StoreError> {
+    for _ in 0..3 {
+        let mut store = FileStore::open(path, pass)?;
+        match store.put(name, SecretValue::from_string(value.into()), BTreeMap::new()) {
+            Err(StoreError::Changed) => continue, // another program saved first: open again, repeat
+            other => return other.map(|_| ()),
+        }
+    }
+    Err(StoreError::Changed)
+}
+
+# fn main() -> Result<(), Box<dyn std::error::Error>> {
+# let dir = tempfile::tempdir()?;
+let path = dir.path().join("store.json");
+let pass = SecretValue::from_string("a long passphrase".into());
+let cheap = KdfParams { m_kib: 64, t: 1, p: 1 };
+FileStore::create_with_params(&path, &pass, cheap)?;
+
+let mut first = FileStore::open(&path, &pass)?;
+let mut second = FileStore::open(&path, &pass)?;
+first.put("A", SecretValue::from_string("1".into()), BTreeMap::new())?;
+// `second` read the file before `first` saved, so its save is refused:
+assert!(matches!(second.put("B", SecretValue::from_string("2".into()), BTreeMap::new()), Err(StoreError::Changed)));
+// The retry opens the store afresh and keeps both entries:
+put_with_retry(&path, &pass, "B", "2")?;
+assert_eq!(FileStore::open(&path, &pass)?.list().len(), 2);
+# Ok(())
+# }
+```
+
 Notes for a first run:
 - `secretant init` asks on the terminal; from a script or an agent (no terminal) give the passphrase with `--passphrase-env NAME` (or `--passphrase-stdin`), for example `secretant --passphrase-env init`. On success `init` prints nothing. Next to the store file it keeps `store.json.prev`, the previous generation of the same encrypted store.
 - The store file is `--store PATH`, else the environment variable `SECRETANT_STORE`, else `%APPDATA%\secretant\store.json` on Windows and `$XDG_CONFIG_HOME/secretant/store.json` (`~/.config/secretant/store.json`) elsewhere.
