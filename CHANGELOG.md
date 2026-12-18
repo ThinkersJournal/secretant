@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.2.26] — a save no longer leaves the store file briefly absent; CI now tests secretant-mcp
+
+A save used to move the live store file aside to `.prev` and then move the new file in, so a reader that opened the store between the two moves found no file. It now copies the current file to `.prev` and moves the new file over the live path in one rename, so a reader opens either the old file or the new one. On Windows `fs::rename` over an existing file replaces it (MoveFileEx with replace); the new test `a_reader_never_finds_the_file_absent_or_unreadable_while_another_handle_saves` ran on Windows: one handle saves 60 times while another opens the store in a loop, every open succeeds, and the loop is shown to have run. The old save fails that test. Same `.prev`, same owner-only permissions, same `Changed` refusal.
+
+CI never ran `secretant-mcp`: the root-only `cargo test` reaches one of the workspace's two crates. A step now runs `cargo test -p secretant-mcp --features stdio,audit` (36 tests). It exposed a failing test, `nothing_the_server_writes_names_a_value`: rmcp's own invalid-parameters error (-32602) quotes the client's own typed text. The test now allows exactly that (code -32602, detail starting "invalid type:", text only in `data.detail`) and the method-not-found echo, and still fails on a stored value in any error; four hand mutations of the allowance and two should-panic tests show it. On the Windows runner 11 of its tests failed for a reason in the tests, not the code: `TEMP` there is an 8.3 short name (`RUNNER~1`) and the face, by design, refuses a short-name path. The tests now build their paths from the canonical temp directory (`tests/common`); with `TEMP` set to a short-name directory here, the old tests fail the same 11 and the new ones pass. The `hello` feature still needs a prompt and is untested in CI (ROADMAP row 13).
+
+`docs/MUTATION-RECORD.md`: every earlier run repeated at `--jobs 1` after a shared target directory gave a wrong result on Linux; Windows results unchanged, Linux changed by one old-caught/new-missed and five old-missed/new-caught (named in the record); `secretant-mcp` 136 caught, 22 missed, 18 unviable.
+
 ## [0.2.25] — Tests for the Cloudflare delivery and its mutation record
 
 `cargo mutants` on `src/cloudflare.rs`, run with its integration tests, missed 6 of 55 mutants; four new tests catch them all (error sentences, the ledger key, the bulk limit, tokens that cannot be a header). `docs/MUTATION-RECORD.md` records the runs. Tests and docs only; no behaviour change.
