@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.2.28] — a guide for long-running services; the notes for 0.2.26 say "atomic replace on save"
+
+`docs/SERVICE-GUIDE.md`: how a service reads (`SecretReader`, fresh on every call, unlock with the OS wrap), writes (open, change, drop; retry `StoreError::Changed` with a bound; no lock between writers) and places a secret in a file, each point checked against `src/read.rs` and `src/store.rs`. The 0.2.26 notes now describe the save change as an atomic replace on save and no more; the 0.2.27 notes lose a sentence that described a message by what it lacked. ROADMAP status and "Who is waiting" brought to the present (rows 1 to 11 done, 12 to 14 follow-ups); HANDOFF rewritten.
+
 ## [0.2.27] — a refused placement now says what to change; the secretant-mcp mutation survivors are tested
 
 A refused placement now says what to change, so an agent given a Windows 8.3 short-name path (`RUNNER~1`, `PROGRA~1`) learns the fix. Each non-success placement result now carries a fixed `hint` sentence from a table (never built from the request, the path or the store), the `deliver` tool description names the path rule, and `crates/secretant-mcp/README.md` lists all 20 status words in one table. Hand-run with a short-name path: `"status":"bad-path"` with its hint; the same file by its long path: `placed`. Tests: `tests/status_words.rs` (every word has a README row and a hint, a refusal carries it, a success does not).
