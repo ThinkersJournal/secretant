@@ -66,3 +66,19 @@ fn over_the_cap_is_refused_whole() {
     let path = format!("/{}", "a".repeat(200 - 64 - 4));
     assert_eq!(format(&name, Path::new(&path)), Err(SubjectError::TooLong));
 }
+
+#[test]
+fn a_name_may_be_exactly_the_cap_and_one_more_is_too_long() {
+    use secretant_mcp::subject::MAX_NAME_CHARS;
+    let at_cap = "n".repeat(MAX_NAME_CHARS);
+    assert!(
+        format(&at_cap, Path::new("/x")).is_ok(),
+        "the cap itself is allowed"
+    );
+    let over = "n".repeat(MAX_NAME_CHARS + 1);
+    assert_eq!(
+        format(&over, Path::new("/x")),
+        Err(SubjectError::TooLong),
+        "one over the cap is refused"
+    );
+}

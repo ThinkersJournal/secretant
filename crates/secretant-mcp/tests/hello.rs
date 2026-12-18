@@ -160,3 +160,11 @@ fn through_the_face_an_unplaced_process_delivers_nothing() {
     let v = mk(Box::new(yes)).call("deliver", &args);
     assert_eq!(v["placements"][0]["status"], "placed");
 }
+
+#[test]
+fn the_reason_no_requester_was_placed_is_reported_and_only_then() {
+    let (without, _) = approver(Err("no process table".into()), || ConsentOutcome::Approved);
+    assert_eq!(without.identity_error(), Some("no process table"));
+    let (with, _) = approver(Ok(who()), || ConsentOutcome::Approved);
+    assert_eq!(with.identity_error(), None);
+}

@@ -60,7 +60,7 @@ fn placements_schema() -> Arc<serde_json::Map<String, Value>> {
         json!({"type": "object", "required": ["placements"], "properties": {"placements": {
         "type": "array", "items": {"type": "object", "required": ["name", "path"], "properties": {
             "name": {"type": "string", "description": "A secret name; never a value"},
-            "path": {"type": "string", "description": "Absolute target path inside an allow-listed directory"},
+            "path": {"type": "string", "description": "Absolute target path inside an allow-listed directory, spelled exactly as the system spells it: same case, long names and not 8.3 short names, no .."},
             "var": {"type": "string", "description": "For an environment file: the variable this placement owns"}}}}}}),
     )
 }
@@ -85,7 +85,7 @@ fn definitions() -> Vec<Tool> {
         ),
         Tool::new(
             "deliver",
-            "Place named secrets in named files after the person approves each path. The value goes from the store to the file and is never returned.",
+            "Place named secrets in named files after the person approves each path. The value goes from the store to the file and is never returned. Each result has a status word, and a hint saying what to change when the word is a refusal.",
             placements_schema(),
         ),
     ]
@@ -124,5 +124,69 @@ impl ServerHandler for FaceServer {
             CallToolResult::success(vec![ContentBlock::text(out.to_string())])
         };
         Ok(result.into())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{DenyAll, HostConfig};
+    use rmcp::ServerHandler;
+
+    #[test]
+    fn four_tools_each_with_an_object_schema_and_the_placements_shape() {
+        let tools = definitions();
+        let names: Vec<&str> = tools.iter().map(|t| t.name.as_ref()).collect();
+        assert_eq!(
+            names,
+            ["list_names", "ledger_read", "verify_placement", "deliver"]
+        );
+        for t in &tools {
+            assert_eq!(
+                t.input_schema.get("type"),
+                Some(&json!("object")),
+                "{}",
+                t.name
+            );
+        }
+        let deliver = &tools[3];
+        assert_eq!(
+            deliver.input_schema.get("required"),
+            Some(&json!(["placements"]))
+        );
+        let item = &deliver.input_schema["properties"]["placements"]["items"];
+        assert_eq!(item["required"], json!(["name", "path"]));
+        let path_help = item["properties"]["path"]["description"].as_str().unwrap();
+        assert!(
+            path_help.contains("8.3"),
+            "the path help names the short-name rule"
+        );
+        // The list-only tools take no properties.
+        assert_eq!(tools[0].input_schema["properties"], json!({}));
+        // A schema that is not an object becomes an empty one, not a panic.
+        assert!(schema(json!(7)).is_empty());
+        assert!(!schema(json!({"type": "object"})).is_empty());
+    }
+
+    #[test]
+    fn the_server_says_what_it_is_and_that_no_tool_returns_a_value() {
+        let dir = std::env::temp_dir();
+        let cfg = HostConfig::new(
+            "lane-x",
+            &["p_"],
+            vec![],
+            dir.join("l.json"),
+            dir.join("r.jsonl"),
+        )
+        .unwrap();
+        let face = Face::new(
+            cfg,
+            Box::new(|| Err(secretant::StoreError::NotFound)),
+            Box::new(DenyAll),
+        );
+        let info = FaceServer::new(face).get_info();
+        let text = info.instructions.unwrap_or_default();
+        assert!(text.contains("no tool returns a secret value"), "{text}");
+        assert!(info.capabilities.tools.is_some(), "tools are advertised");
     }
 }

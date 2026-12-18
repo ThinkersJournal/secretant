@@ -45,7 +45,7 @@ jobs:
         run: cargo test --locked --no-fail-fast --all-features
 
       - name: "cargo test (the MCP face: tool layer, stdio server, audit trail)"
-        run: cargo test --locked --no-fail-fast -p secretant-mcp --features stdio,audit
+        run: cargo test --locked --no-fail-fast -p secretant-mcp --features stdio,audit,hello
 
       - name: cargo clippy (all features)
         run: cargo clippy --locked --all-targets --all-features -- -D warnings
