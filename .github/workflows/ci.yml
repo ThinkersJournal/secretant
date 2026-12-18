@@ -53,6 +53,9 @@ jobs:
       - name: cargo clippy (all features)
         run: cargo clippy --locked --all-targets --all-features -- -D warnings
 
+      - name: cargo clippy (the MCP face, with its tests)
+        run: cargo clippy --locked --all-targets -p secretant-mcp --features stdio,audit,hello -- -D warnings
+
       - name: cargo doc
         env:
           RUSTDOCFLAGS: -D warnings
