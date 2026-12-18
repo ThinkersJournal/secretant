@@ -1,22 +1,22 @@
 # SecretAnt lane HANDOFF
 
-Rewritten 2026-12-17 by the lane. Current state only; history is in git.
+Rewritten 2026-12-18 by the lane. Current state only; history is in git.
 
 ## State
-- Repo ThinkersJournal/secretant. Cluster PM pm-ants; [READY] to pm-assist cc pm-ants.
-- main ef93356 (0.2.18 per the gate; crates.io still 0.2.6 on 2026-12-17, so the registry trial repeat waits for a publish): deps at latest (lane-state 0.39.5, with-secret/user-request 0.19.3), `audit` feature in secretant-mcp, `StoreError::Changed` (a save from an out-of-date FileStore handle is refused), wipe-on-drop test (mutation-checked), 10-line hub card example, coderipper pinned to 0.52.4.
-- Worktree secretant-wt-lane holds untracked .releaseant/ and supertool, so it is not removed (ask before removing).
-- Verified since the last HANDOFF: "wiped on drop" now has tests/wipe_on_drop.rs; the Unix owner-only tests (`store::tests::store_file_is_owner_only_on_unix`, `deliver::tests::delivered_files_are_owner_only_and_loosening_is_reported`) run and pass on the ubuntu CI job. Still unverified: the Windows Hello approver is fake-tested only.
-- Public-wording rule (PM, 2026-12-17): a finding about a flaw stays in a private note until its fix ships; PR bodies, tests, comments and fragments are neutral from the first push (no "lost", "overwrite", "silent").
-- Remote lane/secretant (old, fcbd0a5) is audited safe-to-delete; delete was denied by the classifier: needs the user. Do not delete it yourself.
-- TODO: read the advisory `portfolio` job at the pin; disposition any new Medium.
+- Repo ThinkersJournal/secretant. Cluster PM pm-ants; [READY] to pm-assist cc pm-ants. Gate allocates versions: push none.
+- main 2f9ea8f (0.2.27). crates.io has 0.2.18 (the PM publishes; tag v0.2.18). Landed 2026-12-17/18: #63 to #66 (mutation tests for deliver, maintain, store, cloudflare), #67 (atomic replace on save; CI now tests secretant-mcp; every earlier mutation run repeated at `--jobs 1`), #68 (refusals carry a fixed hint; status words in crates/secretant-mcp/README.md; mcp survivors tested; hello tests and the no-hello binary in CI).
+- Mutation record `docs/MUTATION-RECORD.md`: deliver, maintain, store (Windows and Linux), cloudflare, secretant-mcp done at `--jobs 1`. Only the CLI (`src/main.rs`) is left.
+- Worktree secretant-wt-lane holds untracked .releaseant/ and supertool, so it is not removed (ask before removing). Remote branch lane/secretant (old, fcbd0a5) is audited safe-to-delete; the classifier denied the delete: needs the user, do not delete it yourself.
+- Public-wording rule (PM): a flaw stays in a private note until its fix ships; PR text is neutral from the first push.
 
 ## WAIT
-None. This refresh PR (docs only) goes to the gate.
+- PM quiet window 2026-12-18 12:30Z to 15:30Z (PM FIX tpyc34-12xo-g1): start no cargo or rustc until 15:30Z. I stopped my CLI mutation run at 65 of 88 mutants; nothing from it was recorded.
 
-## Next (pm-ants queue-from-audit 2026-12-17; all audit rows 1-11 done)
-Done: fresh-eyes trial (docs/FRESH-EYES-TRIAL.md), manifest errors name the field (#59, echo mutation seen to fail), retry example, DESIGN decisions, UPGRADING.md (this PR).
-Open, in order: (2) mutation runs through the build slot on store.rs, deliver.rs, maintain.rs, cloudflare.rs, secretant-mcp core and the CLI, survivors named in docs, Debug/Display masking first; (6) fresh-eyes rerun at the published version; (7) run_with_secret code slice: send pm-ants the design section path (docs/DESIGN-RUN-WITH-SECRET.md) and the exact API and wait for the read before building. pm-ants routes the configurant/webhostant re-verify after the publish. No soft-stop until pm-ants answers.
+## Next, in order
+1. After 15:30Z: CLI mutation run, tree clean at origin/main: `python C:/Projects/tools/build-slot.py -- cargo mutants -p secretant --features cloudflare --no-shuffle --jobs 1 --timeout 600 --file src/main.rs --output C:/Projects/mut-j1-cli -- --locked --bin secretant --test cli --test place_cloudflare` (88 mutants, about 2 h). Table and survivors into `docs/MUTATION-RECORD.md` (move "Not yet run" out), tests for what is testable, a code-path reason for the rest. Never use `--jobs 2` or a shared `CARGO_TARGET_DIR` across jobs: it gave a wrong result on Linux.
+2. Row 9 remainder: measure the keystore and systemd-creds mutants where the key store answers (os-store-probe.yml runs those tests with SECRETANT_OS_WRAP_REQUIRED=1); on a plain Linux box those tests skip, so the mutants are not measured there.
+3. pm-ants queue: fresh-eyes rerun when the PM publishes again; `run_with_secret` slice: send pm-ants `docs/DESIGN-RUN-WITH-SECRET.md` and the exact API and wait for their read before building.
+4. Issues sweep weekly (`tools/issue-disposition.sh`); upstream rows with named blockers stay as they are.
 
 ## Rules that bite
-Never print a secret value in tests/logs. Crates.io deps only. Sonnet only. Never `gh auth switch`. Sign PR text `— lane: secretant`. One PR per project per day. Write Windows files with the Write tool. Gates before [READY]: fmt, clippy default and --all-features, `RUSTDOCFLAGS="-D warnings" cargo doc --locked --no-deps` (also --all-features), deny, tests. One changelog fragment per PR. Ack every synapse message; message values have no spaces. No public text naming an unfixed flaw. Build via `python C:/Projects/tools/build-slot.py -- cargo ...`.
+Never print a secret value in tests, logs or errors. Crates.io deps only. Sonnet only (subagents `model: sonnet`). Never `gh auth switch`. Sign PR text `— lane: secretant`. One PR per window; one fragment `changelog.d/<topic>.md`. Cargo through `python C:/Projects/tools/build-slot.py -- cargo ...`; the slots can queue for an hour or more. A clean tracked tree before each cargo-mutants start (`git status --porcelain`). After a squash merge: `git rebase --onto origin/main <old tip>`, drop the worktree and local branch once the remote branch is gone. Ack every synapse message by id and act once.
