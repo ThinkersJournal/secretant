@@ -305,6 +305,11 @@ fn valid_env_name(name: &str) -> bool {
         && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
 }
 
+/// A verify run exits 1 when any placement is in any state but in sync.
+fn out_of_sync(st: State) -> bool {
+    st != State::InSync
+}
+
 fn plan_word(a: Action) -> &'static str {
     match a {
         Action::Create => "create",
@@ -685,7 +690,7 @@ fn go(cli: Cli, ask: &mut dyn Ask) -> Result<ExitCode, Fail> {
                     for (i, st) in secretant::cf::verify(&s, &ledger, &worker, &token, &mappings)
                         .map_err(cf_fail)?
                     {
-                        bad |= st != State::InSync;
+                        bad |= out_of_sync(st);
                         println!("{} {}", mappings[i].0, cf_verify_word(st));
                     }
                 }
@@ -736,7 +741,7 @@ fn go(cli: Cli, ask: &mut dyn Ask) -> Result<ExitCode, Fail> {
                 }
                 Mode::Verify => {
                     for (i, st) in secretant::verify(&s, &ledger, &placements) {
-                        bad |= st != State::InSync;
+                        bad |= out_of_sync(st);
                         println!("{} {}", placements[i].name, verify_word(st));
                     }
                 }
@@ -983,6 +988,20 @@ mod word_tests {
         }
         for bad in ["", "1A", "A-B", "A B", "A=B", "a.b"] {
             assert!(!valid_env_name(bad), "{bad:?}");
+        }
+    }
+
+    #[test]
+    fn only_in_sync_is_not_a_failure() {
+        assert!(!out_of_sync(State::InSync));
+        for st in [
+            State::Stale,
+            State::Drifted,
+            State::Missing,
+            State::LoosePerms,
+            State::Unreadable,
+        ] {
+            assert!(out_of_sync(st));
         }
     }
 
