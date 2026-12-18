@@ -1,10 +1,9 @@
 # Roadmap
 
-Status 2026-11-16: rows 1 to 8 are merged (row 7 is #17 and #19, row 8 is #20 to #26) and 0.1.0 is set but unpublished; rows 9 to 11 are blocked (see below). Design is `docs/DESIGN.md` (merged, #1). Row numbers here are build order; DESIGN.md section 12 slice numbers are in
-brackets. One PR per row (or slice of a row); known-bad tests first; the PM allocates the version at the gate.
+Status 2026-12-18 (main 0.2.27, crates.io 0.2.18): rows 1 to 11 are done and merged; rows 12 to 14 are follow-ups from reports and trials (12 done in #67, 13 and 14 in #68). Design is `docs/DESIGN.md`. Row numbers here are build order; DESIGN.md section 12 slice numbers are in
+brackets. One PR per group of work; known-bad tests first; the gate allocates the version.
 
-**Who is waiting:** ConfigurAnt rows 4 and 25 (an adapter crate that implements `SecretSource` for SecretAnt; held until SecretAnt is on
-crates.io with a stable read API); the Humboldt installer (`docs/INSTALLER-DESIGN.md`: keep a school's secrets in one place the school controls).
+**Who is waiting:** nobody on code. ConfigurAnt rows 4 and 25 (the adapter crate) are done against SecretAnt 0.2.1 per ConfigurAnt's own roadmap, read 2026-12-17; re-verifying them against the current version is routed through pm-ants. webservant row 7 (account and certificate keys) was marked blocked on this interface, which exists (`FileStore`, `SecretReader`); the read-while-save report from it is fixed (#67). The Humboldt installer: row 8's remainder waits for the installer owner's agreement to `docs/HUMBOLDT-CHANGE-REQUEST.md`.
 
 ## v1 = rows 1 to 6 (all merged)
 
