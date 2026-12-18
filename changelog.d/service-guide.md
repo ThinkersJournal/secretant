@@ -1,0 +1,3 @@
+kind: a guide for long-running services; the notes for 0.2.26 say "atomic replace on save"
+---
+`docs/SERVICE-GUIDE.md`: how a service reads (`SecretReader`, fresh on every call, unlock with the OS wrap), writes (open, change, drop; retry `StoreError::Changed` with a bound; no lock between writers) and places a secret in a file, each point checked against `src/read.rs` and `src/store.rs`. The 0.2.26 notes now describe the save change as an atomic replace on save and no more; the 0.2.27 notes lose a sentence that described a message by what it lacked. ROADMAP status and "Who is waiting" brought to the present (rows 1 to 11 done, 12 to 14 follow-ups); HANDOFF rewritten.
