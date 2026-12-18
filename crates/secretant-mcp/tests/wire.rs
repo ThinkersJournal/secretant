@@ -170,12 +170,86 @@ fn assert_value_not_echoed(heard: &str) {
     }
     for l in heard.lines().filter(|l| l.contains(TYPED)) {
         assert!(
-            l.contains("-32601"),
-            "client text echoed outside method-not-found: {l}"
+            client_echo_is_allowed(l),
+            "client text echoed outside rmcp's own protocol errors: {l}"
         );
     }
 }
 
 async fn say(text: String, w: &mut tokio::io::WriteHalf<tokio::io::DuplexStream>) {
     w.write_all(format!("{text}\n").as_bytes()).await.unwrap();
+}
+
+/// The only places the client's own typed text may come back: rmcp's "method not found" (-32601, which
+/// repeats the method name) and rmcp's "invalid parameters" (-32602) when a parameter does not parse, whose
+/// `data.detail` quotes the offending text after "invalid type:". Both are the client's own words returned
+/// to it, not a stored value (the `forms()` check above rules those out on every line, whatever the code).
+fn client_echo_is_allowed(line: &str) -> bool {
+    let Ok(v) = serde_json::from_str::<Value>(line) else {
+        return false;
+    };
+    let err = &v["error"];
+    match err["code"].as_i64() {
+        Some(-32601) => true,
+        Some(-32602) => {
+            err["data"]["detail"]
+                .as_str()
+                .is_some_and(|d| d.starts_with("invalid type:") && d.contains(TYPED))
+                && !err["message"].as_str().unwrap_or("").contains(TYPED)
+        }
+        _ => false,
+    }
+}
+
+fn error_line(code: i64, message: &str, detail: &str) -> String {
+    json!({"jsonrpc":"2.0","id":1,"error":{"code":code,"message":message,"data":{"detail":detail}}})
+        .to_string()
+}
+
+#[test]
+fn the_allowance_for_echoed_client_text_is_only_what_rmcp_does() {
+    let quoted = format!("invalid type: string \"{TYPED}\", expected a map");
+    // What rmcp really sends is allowed.
+    assert!(client_echo_is_allowed(&error_line(
+        -32602,
+        "invalid parameters for tools/call",
+        &quoted
+    )));
+    assert!(client_echo_is_allowed(&error_line(
+        -32601,
+        &format!("method not found: {TYPED}"),
+        ""
+    )));
+    // Anything else is refused: another code, the text in the message, a detail that is not a type error,
+    // a line that is not an error at all.
+    for line in [
+        error_line(-32603, "internal error", &quoted),
+        error_line(-32602, &format!("bad {TYPED}"), &quoted),
+        error_line(-32602, "invalid parameters", &format!("note {TYPED}")),
+        json!({"jsonrpc":"2.0","id":1,"result":{"text":TYPED}}).to_string(),
+        format!("log line {TYPED}"),
+    ] {
+        assert!(!client_echo_is_allowed(&line), "{line}");
+    }
+}
+
+#[test]
+#[should_panic(expected = "came back over the wire")]
+fn a_stored_value_in_an_invalid_parameters_error_still_fails_the_test() {
+    let quoted = format!("invalid type: string \"{TYPED}\", expected a map");
+    let heard = error_line(-32602, "invalid parameters for tools/call", &quoted)
+        + "\n"
+        + &error_line(
+            -32602,
+            "invalid parameters",
+            &format!("invalid type: {CANARY}"),
+        );
+    assert_value_not_echoed(&heard);
+}
+
+#[test]
+#[should_panic(expected = "came back over the wire")]
+fn a_stored_value_in_a_method_not_found_error_still_fails_the_test() {
+    let heard = error_line(-32601, &format!("method not found: {CANARY}"), "");
+    assert_value_not_echoed(&heard);
 }
