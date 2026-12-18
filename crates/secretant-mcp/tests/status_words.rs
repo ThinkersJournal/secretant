@@ -48,6 +48,44 @@ impl Store for Broken {
     }
 }
 
+/// A store whose second read disagrees with its first: what was written no longer matches what the store
+/// holds when the face checks it afterwards.
+struct Flaky(FileStore, std::cell::Cell<u32>);
+impl Store for Flaky {
+    fn put(
+        &mut self,
+        name: &str,
+        value: SecretValue,
+        metadata: BTreeMap<String, String>,
+    ) -> Result<u32, StoreError> {
+        self.0.put(name, value, metadata)
+    }
+    fn get(&self, name: &str) -> Result<SecretValue, StoreError> {
+        self.1.set(self.1.get() + 1);
+        if self.1.get() == 1 {
+            self.0.get(name)
+        } else {
+            Ok(SecretValue::from_string("CANARY-words-other".into()))
+        }
+    }
+    fn get_version(&self, name: &str, version: u32) -> Result<SecretValue, StoreError> {
+        self.0.get_version(name, version)
+    }
+    fn list(&self) -> Vec<String> {
+        self.0.list()
+    }
+    fn describe(&self, name: &str) -> Result<EntryInfo, StoreError> {
+        self.0.describe(name)
+    }
+}
+
+#[derive(Clone, Copy, PartialEq)]
+enum Mode {
+    Plain,
+    Broken,
+    Flaky,
+}
+
 struct Rig {
     _dir: tempfile::TempDir,
     store: PathBuf,
@@ -55,7 +93,7 @@ struct Rig {
     face: Face,
 }
 
-fn rig(broken: bool) -> Rig {
+fn rig(mode: Mode) -> Rig {
     let dir = common::tempdir();
     let store = dir.path().join("s.secretant");
     let pw = SecretValue::from_string("pw".into());
@@ -86,10 +124,10 @@ fn rig(broken: bool) -> Rig {
         Box::new(move || {
             let pw = SecretValue::from_string("pw".into());
             let s = FileStore::open_with(&opened, Unlock::Passphrase(&pw))?;
-            Ok(if broken {
-                Box::new(Broken(s)) as Box<dyn Store>
-            } else {
-                Box::new(s) as Box<dyn Store>
+            Ok(match mode {
+                Mode::Plain => Box::new(s) as Box<dyn Store>,
+                Mode::Broken => Box::new(Broken(s)),
+                Mode::Flaky => Box::new(Flaky(s, std::cell::Cell::new(0))),
             })
         }),
         Box::new(Yes),
@@ -116,7 +154,7 @@ fn word(f: &Face, tool: &str, path: &Path) -> String {
 
 #[test]
 fn verify_says_in_sync_stale_drifted_and_missing() {
-    let r = rig(false);
+    let r = rig(Mode::Plain);
     let out = r.safe.join("db.secret");
     assert_eq!(word(&r.face, "verify_placement", &out), "missing");
     assert_eq!(word(&r.face, "deliver", &out), "placed");
@@ -145,7 +183,7 @@ fn verify_says_in_sync_stale_drifted_and_missing() {
 
 #[test]
 fn a_store_that_cannot_be_read_is_a_store_error_not_a_missing_name() {
-    let r = rig(true);
+    let r = rig(Mode::Broken);
     let out = r.safe.join("db.secret");
     let got = call(&r.face, "deliver", &out);
     assert_eq!(got["status"], "store-error");
@@ -160,7 +198,7 @@ fn a_store_that_cannot_be_read_is_a_store_error_not_a_missing_name() {
 
 #[test]
 fn a_refusal_carries_a_fixed_hint_and_a_success_carries_none() {
-    let r = rig(false);
+    let r = rig(Mode::Plain);
     let out = r.safe.join("db.secret");
     // The same file under a path that is not the canonical spelling.
     let upper = PathBuf::from(r.safe.to_string_lossy().to_uppercase()).join("db.secret");
@@ -220,4 +258,38 @@ fn the_readme_lists_every_status_word() {
     }
     assert!(secretant_mcp::hint("placed").is_none());
     assert!(secretant_mcp::hint("in-sync").is_none());
+}
+
+#[test]
+fn a_placement_that_does_not_check_out_afterwards_removes_a_file_it_created() {
+    let r = rig(Mode::Flaky);
+    let out = r.safe.join("db.secret");
+    let got = call(&r.face, "deliver", &out);
+    assert_eq!(got["status"], "not-private");
+    assert!(got["version"].is_null(), "no version is reported");
+    assert!(!out.exists(), "the file this call created is removed again");
+}
+
+#[test]
+fn a_placement_that_does_not_check_out_afterwards_never_removes_a_file_that_was_already_there() {
+    let r = rig(Mode::Flaky);
+    let out = r.safe.join("db.secret");
+    std::fs::write(&out, b"was here before").unwrap();
+    let got = call(&r.face, "deliver", &out);
+    assert_eq!(got["status"], "not-private");
+    assert!(out.exists(), "a file that existed before is not deleted");
+}
+
+#[cfg(windows)]
+#[test]
+fn a_name_the_system_cannot_look_up_is_an_io_word_not_a_missing_file() {
+    let r = rig(Mode::Plain);
+    // `*` is not a legal file name character: the lookup itself fails, which is not "the file is absent".
+    let bad = r.safe.join("a*b");
+    assert_eq!(word(&r.face, "verify_placement", &bad), "io");
+    // Control: a legal name that is simply absent is `missing`.
+    assert_eq!(
+        word(&r.face, "verify_placement", &r.safe.join("ab")),
+        "missing"
+    );
 }
