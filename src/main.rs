@@ -305,9 +305,9 @@ fn valid_env_name(name: &str) -> bool {
         && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
 }
 
-/// A verify run exits 1 when any placement is in any state but in sync.
-fn out_of_sync(st: State) -> bool {
-    st != State::InSync
+/// A verify run exits 1 when any placement is in any state but in sync: `bad` so far, then one more.
+fn still_bad(bad: bool, st: State) -> bool {
+    bad || st != State::InSync
 }
 
 fn plan_word(a: Action) -> &'static str {
@@ -690,7 +690,7 @@ fn go(cli: Cli, ask: &mut dyn Ask) -> Result<ExitCode, Fail> {
                     for (i, st) in secretant::cf::verify(&s, &ledger, &worker, &token, &mappings)
                         .map_err(cf_fail)?
                     {
-                        bad |= out_of_sync(st);
+                        bad = still_bad(bad, st);
                         println!("{} {}", mappings[i].0, cf_verify_word(st));
                     }
                 }
@@ -741,7 +741,7 @@ fn go(cli: Cli, ask: &mut dyn Ask) -> Result<ExitCode, Fail> {
                 }
                 Mode::Verify => {
                     for (i, st) in secretant::verify(&s, &ledger, &placements) {
-                        bad |= out_of_sync(st);
+                        bad = still_bad(bad, st);
                         println!("{} {}", placements[i].name, verify_word(st));
                     }
                 }
@@ -993,7 +993,11 @@ mod word_tests {
 
     #[test]
     fn only_in_sync_is_not_a_failure() {
-        assert!(!out_of_sync(State::InSync));
+        assert!(!still_bad(false, State::InSync));
+        assert!(
+            still_bad(true, State::InSync),
+            "one failure stays a failure"
+        );
         for st in [
             State::Stale,
             State::Drifted,
@@ -1001,7 +1005,8 @@ mod word_tests {
             State::LoosePerms,
             State::Unreadable,
         ] {
-            assert!(out_of_sync(st));
+            assert!(still_bad(false, st));
+            assert!(still_bad(true, st));
         }
     }
 
