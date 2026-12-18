@@ -5,13 +5,19 @@
 
 mod common;
 
+#[cfg(windows)]
 use secretant::{FileStore, KdfParams, SecretValue, Store};
 use serde_json::json;
+#[cfg(windows)]
 use std::collections::BTreeMap;
+#[cfg(windows)]
 use std::io::{BufRead, BufReader, Write};
-use std::process::{Command, Stdio};
+use std::process::Command;
+#[cfg(windows)]
+use std::process::Stdio;
 
 const BIN: &str = env!("CARGO_BIN_EXE_secretant-mcp");
+#[cfg(windows)]
 const CANARY: &str = "CANARY-bin-8d0f4a2b6c19";
 
 #[test]
