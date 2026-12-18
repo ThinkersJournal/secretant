@@ -2,6 +2,8 @@
 //! Items 3-5: the interim gate is named and on every record line; roots fail
 //! closed unless declared agent-unreadable; owner-only is checked on both
 //! platforms (Unix mode bits, Windows ACL read back with icacls).
+mod common;
+
 use secretant::{FileStore, KdfParams, SecretValue, Store, Unlock};
 use secretant_mcp::{
     AllowRoot, Decision, Face, HostConfig, INTERIM_GATE, PlacementApprover, PlacementRequest,
@@ -24,7 +26,7 @@ struct Rig {
 }
 
 fn rig() -> (Rig, Face) {
-    let dir = tempfile::tempdir().unwrap();
+    let dir = common::tempdir();
     let store = dir.path().join("s.secretant");
     let pw = SecretValue::from_string("pw".into());
     let mut s = FileStore::create_with_params(

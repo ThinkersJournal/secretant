@@ -4,6 +4,8 @@
 //! it writes back (and every log line) must be free of the canary in any form.
 #![cfg(feature = "stdio")]
 
+mod common;
+
 use secretant::{FileStore, KdfParams, SecretValue, Store, Unlock};
 use secretant_mcp::serve::FaceServer;
 use secretant_mcp::{AllowRoot, Decision, Face, HostConfig, PlacementApprover, PlacementRequest};
@@ -36,7 +38,7 @@ fn forms() -> Vec<String> {
 
 #[tokio::test]
 async fn nothing_the_server_writes_names_a_value() {
-    let dir = tempfile::tempdir().unwrap();
+    let dir = common::tempdir();
     let store = dir.path().join("s.secretant");
     let pw = SecretValue::from_string("pw".into());
     FileStore::create_with_params(

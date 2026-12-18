@@ -3,6 +3,8 @@
 //! value in any form reaches the trail's files. Positive control: the planted value is found in the delivered
 //! file with the same scan that must not find it in the trail.
 
+mod common;
+
 use secretant::{FileStore, KdfParams, SecretValue, Store, Unlock};
 use secretant_mcp::audit::AuditTrail;
 use secretant_mcp::{AllowRoot, Decision, Face, HostConfig, PlacementApprover, PlacementRequest};
@@ -58,7 +60,7 @@ fn trail_bytes(dir: &Path, prefix: &str) -> Vec<(String, Vec<u8>)> {
 
 #[test]
 fn calls_are_chained_verify_and_hold_no_value() {
-    let dir = tempfile::tempdir().unwrap();
+    let dir = common::tempdir();
     let store = dir.path().join("s.secretant");
     let pw = SecretValue::from_string("pw".into());
     let mut s = FileStore::create_with_params(&store, &pw, FAST).unwrap();

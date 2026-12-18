@@ -2,6 +2,8 @@
 //! Item 2: exact-case paths, the canonical path bound at approval and
 //! re-checked at write (a directory swapped for a junction or symlink after the
 //! person approved must not redirect the write).
+mod common;
+
 use secretant::{FileStore, KdfParams, SecretValue, Store, Unlock};
 use secretant_mcp::{AllowRoot, Decision, Face, HostConfig, PlacementApprover, PlacementRequest};
 use serde_json::{Value, json};
@@ -20,7 +22,7 @@ impl PlacementApprover for Hook {
 }
 
 fn rig(approver: Box<dyn PlacementApprover>) -> (tempfile::TempDir, PathBuf, Face) {
-    let dir = tempfile::tempdir().unwrap();
+    let dir = common::tempdir();
     let store = dir.path().join("s.secretant");
     let pw = SecretValue::from_string("pw".into());
     FileStore::create_with_params(
@@ -131,7 +133,7 @@ fn the_approved_path_is_the_canonical_one_and_is_shown() {
 
 #[test]
 fn a_directory_swapped_for_a_link_after_approval_does_not_redirect_the_write() {
-    let outside = tempfile::tempdir().unwrap();
+    let outside = common::tempdir();
     let out_path = outside.path().to_path_buf();
     let swapped = std::sync::Arc::new(Mutex::new(PathBuf::new()));
     let sw = swapped.clone();
