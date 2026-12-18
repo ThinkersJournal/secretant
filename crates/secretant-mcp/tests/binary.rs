@@ -3,6 +3,8 @@
 //! only the four tools and answers `list_names`, with no value on the wire.
 #![cfg(feature = "stdio")]
 
+mod common;
+
 use secretant::{FileStore, KdfParams, SecretValue, Store};
 use serde_json::json;
 use std::collections::BTreeMap;
@@ -23,7 +25,7 @@ fn bad_invocations_fail_closed() {
             .code(),
         Some(2)
     );
-    let d = tempfile::tempdir().unwrap();
+    let d = common::tempdir();
     let cfg = d.path().join("h.json");
     // An unknown field (say a passphrase) is refused, not ignored.
     std::fs::write(&cfg, json!({"role":"r","prefixes":["p_"],"store":"s","ledger":"l","record":"r","roots":[],"passphrase":"x"}).to_string()).unwrap();
@@ -57,7 +59,7 @@ fn bad_invocations_fail_closed() {
 #[cfg(windows)]
 #[test]
 fn a_real_session_over_stdio() {
-    let d = tempfile::tempdir().unwrap();
+    let d = common::tempdir();
     let store = d.path().join("s.secretant");
     let pw = SecretValue::from_string("pw".into());
     let mut s = FileStore::create_with_params(

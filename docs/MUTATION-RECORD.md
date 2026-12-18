@@ -1,7 +1,7 @@
 # Mutation record
 
 What `cargo mutants` found when run on this crate, which tests were added because of it, and which survivors remain with the reason. Commands run through the shared build slots as
-`cargo mutants -p secretant -f <file> --no-shuffle --jobs 2 --timeout 300 -- --locked --lib`, from a tree with no uncommitted tracked changes except the tests named here. A survivor is not a bug by itself; it is a behaviour no test pins.
+`cargo mutants -p secretant -f <file> --no-shuffle --jobs 1 --timeout 600 -- --locked --lib` (test arguments per file below), from a tree with no uncommitted tracked changes except the tests named here. A survivor is not a bug by itself; it is a behaviour no test pins.
 
 ## `src/deliver.rs` (2026-12-17, main e52e928 plus the tests below)
 
@@ -62,6 +62,51 @@ Its tests are integration tests against a fake API on localhost (`tests/cloudfla
 
 Round 2 survivors and the test that now catches each: the fixed sentences of `Display for CloudflareError` (`each_error_class_has_its_own_fixed_sentence`); the ledger key `cf:<account>/<script>#<VAR>` (`the_ledger_records_the_account_script_and_variable_of_each_secret`); the `MAX_BULK` boundary (`exactly_the_most_secrets_one_request_may_carry_is_sent_and_one_more_is_not`); and the two `||` in the bearer-token check, an empty token or one holding a space, a tab, a control character or a line break (`a_token_that_cannot_be_a_header_is_refused_before_any_request`, which also asserts no request left). No survivors left.
 
+## Rerun at `--jobs 1` (2026-12-18, main 1eeaf17)
+
+The first runs above used `--jobs 2`, and the Linux run also a single shared `CARGO_TARGET_DIR`. A control showed that is unsafe: on Linux `os::is_private -> true` (non-Windows) was reported missed, yet the same change made by hand fails `delivered_files_are_owner_only_and_loosening_is_reported`, and a `--jobs 1` run of that function reports it caught. So every recorded run was repeated at `--jobs 1` (one build at a time in the build slot's target directory), each from a tree with no uncommitted tracked changes.
+
+| File (tests) | Old (`--jobs 2`) caught / missed / unviable | `--jobs 1` | Same missed list? |
+|---|---|---|---|
+| `deliver.rs` (`--lib`) | 84 / 2 / 20 | 84 / 2 / 20 | yes, same two |
+| `maintain.rs` (`--lib`) | 18 / 0 / 4 | 18 / 0 / 4 | yes |
+| `store.rs`, Windows (`--lib --test two_writers`) | 176 / 70 / 47 | 176 / 70 / 47 | yes, identical names |
+| `cloudflare.rs` (cloudflare tests, `--features cloudflare`) | 41 / 0 / 14 | 41 / 0 / 14 | yes |
+| `store.rs`, Linux, `--features os-keystore` | 171 / 56 / 66 | 174 / 52 / 67 | no, see below |
+
+No Windows run changed. The Linux run changed in both directions:
+
+- **Old caught, now missed (1):** `os::protect -> Option<Vec<u8>> with None` at `store.rs:1006`. That function is `#[cfg(windows)]`: it is not compiled on Linux, so no test there can catch it. The old "caught" was a wrong result of the shared target directory. Missed on Linux because not measured there; the Windows run measures it (the 70 above).
+- **Old missed, now caught (5):** `os::keystore::protect -> Some(vec![1])` (:1137), `os::systemd_creds::protect -> Some(vec![])` (:1189), `os::is_private -> true` (:1282), `from_hex` `|` to `&` (:239), `FileStore::add_os_wrap -> Ok(())` (:617).
+
+### `src/store.rs` on Linux (WSL Ubuntu 24.04, `--features os-keystore`, `--jobs 1`, tests `--lib --test two_writers --features os-keystore`)
+
+293 mutants: 174 caught, 52 missed, 67 unviable. Survivors by code path:
+
+- `from_hex` `|` to `^` (`:239`): equivalent, as recorded for Windows (the nibble operands share no set bits).
+- `try_wrap` arms for `("os-dpapi" | "os-keystore", Unlock::Os)` and `("os-systemd-creds", Unlock::Os)` (`:421`, `:427`) and `push_os_wrap -> Ok(())` (`:629`): the tests that reach them skip when no OS key store answers (see below).
+- `os::protect` / `unprotect` at `:1006` to `:1071`: the Windows (DPAPI) bodies, `#[cfg(windows)]`, not compiled on Linux; the Windows run measures them.
+- `os::protect` / `unprotect` at `:1094`, `:1102`: the stubs for a build with neither Windows nor `os-keystore`, not compiled in this run (the default-feature Linux build would measure them).
+- `os::keystore::{ready, protect, unprotect}` (`:1117` to `:1148`) and `os::systemd_creds::{run, protect, unprotect}` (`:1175` to `:1193`): their tests (`os_wrap_round_trips_and_a_wrong_item_does_not_open`, `systemd_creds_wrap_round_trips_and_a_damaged_blob_does_not_open`) print a skip and pass when this distribution has no Secret Service or `systemd-creds` answering; the CI jobs set `SECRETANT_OS_WRAP_REQUIRED=1` so there they must work. These mutants are not measured here, and the baseline passing says nothing about them.
+- `os::is_private` (`:1200`) and `os::restrict` (`:1237` to `:1267`): the Windows ACL bodies, not compiled on Linux.
+
+Open work: a mutation run on a runner where the key store answers (`os-store-probe.yml` already runs those tests with the requirement set) is the place to measure the keystore ones; until then they stay "not measured", not "caught".
+
+## `secretant-mcp` (2026-12-18, branch with the wire fix, `--all-features`, `--jobs 1`)
+
+`cargo mutants -p secretant-mcp --all-features --no-shuffle --jobs 1 --timeout 600 -- --locked`, build slot target directory, tree committed and clean. 176 mutants: 136 caught, 22 missed, 18 unviable. (An earlier `--jobs 2` run of the same crate, 126 / 41 / 9 with features `audit` only, is not used: it compiled neither the hello nor the stdio code.) The first attempt failed its baseline because `tests/wire.rs` failed on `main` (it is not run by CI); fixed in the same change.
+
+Survivors, not yet analysed (a test per one, or a reason, comes next):
+
+- `Face::deliver` `lib.rs:407` match guard `again == p`; `:431` `delete !` and `&&` to `||`
+- `Face::resolve` `lib.rs:480` `||` to `&&`; `:520` NotFound guard to `true`
+- `state_word` `lib.rs:587`, `:588` (arms `Stale`, `Drifted`); `deliver_word` `:598` (arm `Store`); `plain` `:609` UNC guard
+- `AuditTrail::verify` `audit.rs:74` to `Ok(())`; `rfc3339_utc` `audit.rs:88` (three operators)
+- `HelloApprover::identity_error` `hello.rs:63` to `Some("")` and `Some("xyzzy")`
+- `serve.rs`: `schema` `:52`, `:53`; `placements_schema` `:59`; `get_info` `:96`
+- `subject.rs:48` `format`, `>` to `==` and `>=`
+- `bin/secretant-mcp.rs:44` `approver`
+
 ## Not yet run
 
-`src/store.rs` on Linux with `--features os-keystore`, `secretant-mcp` and the command line (`src/main.rs`). Each is a separate run of the command above; add its table here when it finishes.
+The command line (`src/main.rs`). Each is a separate run of the command above; add its table here when it finishes.

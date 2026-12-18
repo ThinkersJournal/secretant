@@ -4,6 +4,8 @@
 //! table cannot place the requester.
 #![cfg(feature = "hello")]
 
+mod common;
+
 use secretant::{FileStore, KdfParams, SecretValue, Store, Unlock};
 use secretant_mcp::hello::HelloApprover;
 use secretant_mcp::{AllowRoot, Decision, Face, HostConfig, PlacementApprover, PlacementRequest};
@@ -105,7 +107,7 @@ fn no_requester_no_prompt() {
 
 #[test]
 fn through_the_face_an_unplaced_process_delivers_nothing() {
-    let dir = tempfile::tempdir().unwrap();
+    let dir = common::tempdir();
     let store = dir.path().join("s.secretant");
     let pw = SecretValue::from_string("pw".into());
     FileStore::create_with_params(

@@ -4,6 +4,8 @@
 //! and every error path is driven, and the canary (plain, base64, hex, URL
 //! encoded) must be in none of what the agent or an operator can read.
 
+mod common;
+
 use secretant::{FileStore, KdfParams, SecretValue, Store, StoreError, Unlock};
 use secretant_mcp::{
     AllowRoot, ConfigError, Decision, DenyAll, Face, HostConfig, PlacementApprover,
@@ -109,7 +111,7 @@ struct Rig {
 }
 
 fn rig() -> Rig {
-    let dir = tempfile::tempdir().unwrap();
+    let dir = common::tempdir();
     let store = dir.path().join("s.secretant");
     let pw = SecretValue::from_string("pw".into());
     let mut s = FileStore::create_with_params(&store, &pw, FAST).unwrap();

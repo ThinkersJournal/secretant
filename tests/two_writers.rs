@@ -112,3 +112,39 @@ fn a_file_that_is_gone_or_unreadable_or_damaged_refuses_the_save_in_its_own_word
     std::fs::write(&path, saved).unwrap();
     assert_eq!(store.put("b", sv("2"), BTreeMap::new()), Ok(1));
 }
+
+#[test]
+fn a_reader_never_finds_the_file_absent_or_unreadable_while_another_handle_saves() {
+    use std::sync::Arc;
+    use std::sync::atomic::{AtomicBool, Ordering};
+
+    let dir = tempfile::tempdir().unwrap();
+    let (path, pw) = made(&dir);
+    let done = Arc::new(AtomicBool::new(false));
+
+    let reader = {
+        let (path, pw, done) = (path.clone(), sv("a long passphrase"), done.clone());
+        std::thread::spawn(move || {
+            let mut opened = 0u32;
+            while !done.load(Ordering::SeqCst) {
+                // Every open sees a whole store: never "no such store", never damaged.
+                FileStore::open(&path, &pw).expect("a reader opens a whole store during saves");
+                opened += 1;
+            }
+            opened
+        })
+    };
+
+    let mut writer = FileStore::open(&path, &pw).unwrap();
+    for i in 0..60 {
+        writer
+            .put(&format!("K{i}"), sv("v"), BTreeMap::new())
+            .unwrap();
+    }
+    done.store(true, Ordering::SeqCst);
+    let opened = reader.join().unwrap();
+    // Control: the reader really ran while the saves ran.
+    assert!(opened > 0, "the reader never opened the store");
+    assert_eq!(FileStore::open(&path, &pw).unwrap().list().len(), 60);
+    let _ = pw;
+}
