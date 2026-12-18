@@ -238,6 +238,10 @@ pub struct PlacementStatus {
     pub status: String,
     /// The version placed (delivery only).
     pub version: Option<u32>,
+    /// For a status that asks the caller to change something: one fixed sentence saying what. Never built
+    /// from a stored value, a path or any text the caller sent.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub hint: Option<&'static str>,
 }
 
 /// The face.
@@ -560,7 +564,49 @@ fn status(a: &PlacementArg, s: &str, version: Option<u32>) -> PlacementStatus {
         path: a.path.clone(),
         status: s.to_string(),
         version,
+        hint: hint(s),
     }
+}
+
+/// What the caller can do about a status word: a fixed sentence per word, so an agent that never reads the
+/// README still learns the fix. `None` for the words that need nothing (`placed`, `in-sync`).
+#[must_use]
+pub fn hint(status_word: &str) -> Option<&'static str> {
+    Some(match status_word {
+        "bad-path" => {
+            "send the full path spelled exactly as the system spells it: same upper and lower case, the long name and not an 8.3 short name such as PROGRA~1, no '..', no doubled separators, in a directory that exists"
+        }
+        "path-not-allowed" => {
+            "the directory is outside every allowed folder, or the target is a link or a folder; choose a file path inside an allowed folder"
+        }
+        "out-of-scope" => "this role may not use that name; list_names shows the names it may",
+        "no-such-name" => "the store has no secret by that name; list_names shows the names",
+        "denied" => "the person declined this placement",
+        "timed-out" => "the person did not answer in time; ask again when they can",
+        "approval-unavailable" => "no way to ask the person is available now; nothing was placed",
+        "record-failed" => "the record of this call could not be written, so nothing was done",
+        "not-private" => {
+            "the file did not end up readable by its owner only, so the placement was not kept"
+        }
+        "unsupported" => "that secret cannot be placed in that kind of target",
+        "store-error" => {
+            "the store could not be opened or read; the person who runs it must check it"
+        }
+        "io" => {
+            "the file could not be read or written; check the directory and the file's permissions"
+        }
+        "bad-request" => {
+            "each placement needs a name and an absolute path (and a var for an environment file)"
+        }
+        "stale" => "the store holds a newer version than the file; deliver again",
+        "drifted" => {
+            "the file was changed by hand since it was placed; deliver again to restore it"
+        }
+        "missing" => "the file is not there; deliver to create it",
+        "loose-perms" => "the file is readable by more than its owner; deliver again to fix that",
+        "unreadable" => "the file or the ledger could not be read",
+        _ => return None,
+    })
 }
 
 fn word(e: ToolError) -> &'static str {
@@ -608,5 +654,24 @@ fn plain(p: PathBuf) -> PathBuf {
     match s.strip_prefix(r"\\?\") {
         Some(rest) if !rest.starts_with("UNC\\") => PathBuf::from(rest),
         _ => p,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::plain;
+    use std::path::PathBuf;
+
+    #[test]
+    fn the_verbatim_prefix_is_stripped_but_a_unc_path_is_left_alone() {
+        assert_eq!(
+            plain(PathBuf::from(r"\\?\C:\safe\x")),
+            PathBuf::from(r"C:\safe\x")
+        );
+        // A verbatim UNC path cannot be written without its `UNC\` marker, so it is kept whole.
+        let unc = PathBuf::from(r"\\?\UNC\server\share\x");
+        assert_eq!(plain(unc.clone()), unc);
+        let ordinary = PathBuf::from("/safe/x");
+        assert_eq!(plain(ordinary.clone()), ordinary);
     }
 }

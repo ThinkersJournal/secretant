@@ -103,6 +103,40 @@ pub fn rfc3339_utc(secs: u64) -> String {
 mod tests {
     use super::rfc3339_utc;
 
+    /// Walk the calendar one day at a time, the slow obvious way, and compare every day from 1970 to 2400
+    /// (a whole 400-year cycle and more, so every term of the closed form is exercised).
+    #[test]
+    fn every_day_from_1970_to_2400_is_right() {
+        let leap = |y: u64| (y % 4 == 0 && y % 100 != 0) || y % 400 == 0;
+        let (mut y, mut m, mut d) = (1970u64, 1u64, 1u64);
+        let mut days = 0u64;
+        while y < 2400 {
+            let want = format!("{y:04}-{m:02}-{d:02}T00:00:00Z");
+            assert_eq!(rfc3339_utc(days * 86_400), want, "day {days}");
+            // 23:59:59 stays on the same day.
+            assert_eq!(
+                rfc3339_utc(days * 86_400 + 86_399),
+                format!("{y:04}-{m:02}-{d:02}T23:59:59Z")
+            );
+            let len = match m {
+                1 | 3 | 5 | 7 | 8 | 10 | 12 => 31,
+                4 | 6 | 9 | 11 => 30,
+                _ if leap(y) => 29,
+                _ => 28,
+            };
+            days += 1;
+            d += 1;
+            if d > len {
+                d = 1;
+                m += 1;
+                if m > 12 {
+                    m = 1;
+                    y += 1;
+                }
+            }
+        }
+    }
+
     #[test]
     fn dates_are_right() {
         assert_eq!(rfc3339_utc(0), "1970-01-01T00:00:00Z");

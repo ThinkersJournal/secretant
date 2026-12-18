@@ -130,3 +130,65 @@ fn calls_are_chained_verify_and_hold_no_value() {
         }
     }
 }
+
+#[test]
+fn a_record_changed_in_place_makes_the_chain_fail_to_verify() {
+    let dir = common::tempdir();
+    let store = dir.path().join("s.secretant");
+    let pw = SecretValue::from_string("pw".into());
+    FileStore::create_with_params(&store, &pw, FAST)
+        .unwrap()
+        .put(
+            "proj_db",
+            SecretValue::from_string("v".into()),
+            BTreeMap::new(),
+        )
+        .unwrap();
+    let trail_path = dir.path().join("face-audit.sqlite");
+    let cfg = HostConfig::new(
+        "lane-x",
+        &["proj_"],
+        vec![AllowRoot {
+            path: dir.path().to_path_buf(),
+            agent_unreadable: true,
+        }],
+        dir.path().join("ledger.json"),
+        dir.path().join("face-record.jsonl"),
+    )
+    .unwrap()
+    .with_audit_trail(trail_path.clone());
+    let face = Face::new(
+        cfg,
+        Box::new(move || {
+            let pw = SecretValue::from_string("pw".into());
+            FileStore::open_with(&store, Unlock::Passphrase(&pw))
+                .map(|s| Box::new(s) as Box<dyn Store>)
+        }),
+        Box::new(Approve),
+    );
+    for _ in 0..3 {
+        let _: Value = face.call("list_names", &json!({}));
+    }
+    drop(face);
+
+    // Control: the untouched chain verifies.
+    AuditTrail::open(&trail_path).unwrap().verify().unwrap();
+
+    // Change one recorded word in place, keeping the length, in whichever file holds it.
+    let mut changed = 0;
+    for (name, mut bytes) in trail_bytes(dir.path(), "face-audit") {
+        if let Some(at) = bytes.windows(10).position(|w| w == b"list_names") {
+            bytes[at + 9] = b'z';
+            std::fs::write(dir.path().join(&name), &bytes).unwrap();
+            changed += 1;
+        }
+    }
+    assert_eq!(changed, 1, "exactly one file held the recorded tool name");
+
+    // The file still opens (the damage is in the chain, not the container), and verification refuses it.
+    let reopened = AuditTrail::open(&trail_path).expect("the file still opens");
+    assert!(
+        reopened.verify().is_err(),
+        "a record changed in place must fail verification"
+    );
+}

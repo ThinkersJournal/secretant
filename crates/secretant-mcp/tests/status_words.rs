@@ -1,0 +1,295 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! The words a placement can come back with, and what each is for: `verify_placement` says in-sync, stale,
+//! drifted or missing; a failing store is `store-error`, not a missing name; a refusal carries a fixed hint.
+mod common;
+
+use secretant::{EntryInfo, FileStore, KdfParams, SecretValue, Store, StoreError, Unlock};
+use secretant_mcp::{AllowRoot, Decision, Face, HostConfig, PlacementApprover, PlacementRequest};
+use serde_json::{Value, json};
+use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
+
+const FAST: KdfParams = KdfParams {
+    m_kib: 8,
+    t: 1,
+    p: 1,
+};
+const CANARY: &str = "CANARY-words-7c40e1d2";
+
+struct Yes;
+impl PlacementApprover for Yes {
+    fn approve(&self, _: &PlacementRequest) -> Decision {
+        Decision::Approved
+    }
+}
+
+/// A store that opens fine and then cannot read: the failure is not "no such name".
+struct Broken(FileStore);
+impl Store for Broken {
+    fn put(
+        &mut self,
+        name: &str,
+        value: SecretValue,
+        metadata: BTreeMap<String, String>,
+    ) -> Result<u32, StoreError> {
+        self.0.put(name, value, metadata)
+    }
+    fn get(&self, _: &str) -> Result<SecretValue, StoreError> {
+        Err(StoreError::Corrupt)
+    }
+    fn get_version(&self, _: &str, _: u32) -> Result<SecretValue, StoreError> {
+        Err(StoreError::Corrupt)
+    }
+    fn list(&self) -> Vec<String> {
+        self.0.list()
+    }
+    fn describe(&self, name: &str) -> Result<EntryInfo, StoreError> {
+        self.0.describe(name)
+    }
+}
+
+/// A store whose second read disagrees with its first: what was written no longer matches what the store
+/// holds when the face checks it afterwards.
+struct Flaky(FileStore, std::cell::Cell<u32>);
+impl Store for Flaky {
+    fn put(
+        &mut self,
+        name: &str,
+        value: SecretValue,
+        metadata: BTreeMap<String, String>,
+    ) -> Result<u32, StoreError> {
+        self.0.put(name, value, metadata)
+    }
+    fn get(&self, name: &str) -> Result<SecretValue, StoreError> {
+        self.1.set(self.1.get() + 1);
+        if self.1.get() == 1 {
+            self.0.get(name)
+        } else {
+            Ok(SecretValue::from_string("CANARY-words-other".into()))
+        }
+    }
+    fn get_version(&self, name: &str, version: u32) -> Result<SecretValue, StoreError> {
+        self.0.get_version(name, version)
+    }
+    fn list(&self) -> Vec<String> {
+        self.0.list()
+    }
+    fn describe(&self, name: &str) -> Result<EntryInfo, StoreError> {
+        self.0.describe(name)
+    }
+}
+
+#[derive(Clone, Copy, PartialEq)]
+enum Mode {
+    Plain,
+    Broken,
+    Flaky,
+}
+
+struct Rig {
+    _dir: tempfile::TempDir,
+    store: PathBuf,
+    safe: PathBuf,
+    face: Face,
+}
+
+fn rig(mode: Mode) -> Rig {
+    let dir = common::tempdir();
+    let store = dir.path().join("s.secretant");
+    let pw = SecretValue::from_string("pw".into());
+    FileStore::create_with_params(&store, &pw, FAST)
+        .unwrap()
+        .put(
+            "proj_db",
+            SecretValue::from_string(CANARY.into()),
+            BTreeMap::new(),
+        )
+        .unwrap();
+    let safe = dir.path().join("safe");
+    std::fs::create_dir(&safe).unwrap();
+    let cfg = HostConfig::new(
+        "lane-x",
+        &["proj_"],
+        vec![AllowRoot {
+            path: safe.clone(),
+            agent_unreadable: true,
+        }],
+        dir.path().join("ledger.json"),
+        dir.path().join("rec.jsonl"),
+    )
+    .unwrap();
+    let opened = store.clone();
+    let face = Face::new(
+        cfg,
+        Box::new(move || {
+            let pw = SecretValue::from_string("pw".into());
+            let s = FileStore::open_with(&opened, Unlock::Passphrase(&pw))?;
+            Ok(match mode {
+                Mode::Plain => Box::new(s) as Box<dyn Store>,
+                Mode::Broken => Box::new(Broken(s)),
+                Mode::Flaky => Box::new(Flaky(s, std::cell::Cell::new(0))),
+            })
+        }),
+        Box::new(Yes),
+    );
+    Rig {
+        _dir: dir,
+        store,
+        safe,
+        face,
+    }
+}
+
+fn call(f: &Face, tool: &str, path: &Path) -> Value {
+    f.call(
+        tool,
+        &json!({"placements":[{"name":"proj_db","path":path.to_string_lossy()}]}),
+    )["placements"][0]
+        .clone()
+}
+
+fn word(f: &Face, tool: &str, path: &Path) -> String {
+    call(f, tool, path)["status"].as_str().unwrap().to_string()
+}
+
+#[test]
+fn verify_says_in_sync_stale_drifted_and_missing() {
+    let r = rig(Mode::Plain);
+    let out = r.safe.join("db.secret");
+    assert_eq!(word(&r.face, "verify_placement", &out), "missing");
+    assert_eq!(word(&r.face, "deliver", &out), "placed");
+    assert_eq!(word(&r.face, "verify_placement", &out), "in-sync");
+
+    // The store moves on to a new version: the file is behind it.
+    let pw = SecretValue::from_string("pw".into());
+    FileStore::open_with(&r.store, Unlock::Passphrase(&pw))
+        .unwrap()
+        .put(
+            "proj_db",
+            SecretValue::from_string("CANARY-words-newer".into()),
+            BTreeMap::new(),
+        )
+        .unwrap();
+    assert_eq!(word(&r.face, "verify_placement", &out), "stale");
+
+    // Deliver again, then edit the file by hand: it has drifted.
+    assert_eq!(word(&r.face, "deliver", &out), "placed");
+    assert_eq!(word(&r.face, "verify_placement", &out), "in-sync");
+    let mut text = std::fs::read(&out).unwrap();
+    text.push(b'!');
+    std::fs::write(&out, text).unwrap();
+    assert_eq!(word(&r.face, "verify_placement", &out), "drifted");
+}
+
+#[test]
+fn a_store_that_cannot_be_read_is_a_store_error_not_a_missing_name() {
+    let r = rig(Mode::Broken);
+    let out = r.safe.join("db.secret");
+    let got = call(&r.face, "deliver", &out);
+    assert_eq!(got["status"], "store-error");
+    assert!(!out.exists(), "nothing was placed");
+    // Control: a name the store really lacks is told apart.
+    let none = r.face.call(
+        "deliver",
+        &json!({"placements":[{"name":"proj_nope","path":out.to_string_lossy()}]}),
+    );
+    assert_ne!(none["placements"][0]["status"], "store-error");
+}
+
+#[test]
+fn a_refusal_carries_a_fixed_hint_and_a_success_carries_none() {
+    let r = rig(Mode::Plain);
+    let out = r.safe.join("db.secret");
+    // The same file under a path that is not the canonical spelling.
+    let upper = PathBuf::from(r.safe.to_string_lossy().to_uppercase()).join("db.secret");
+    let refused = call(&r.face, "deliver", &upper);
+    if upper != out {
+        assert_eq!(refused["status"], "bad-path");
+        let hint = refused["hint"].as_str().expect("a refusal has a hint");
+        assert!(
+            hint.contains("8.3"),
+            "the hint names the short-name case: {hint}"
+        );
+        assert!(!hint.contains(CANARY));
+    }
+    let placed = call(&r.face, "deliver", &out);
+    assert_eq!(placed["status"], "placed");
+    assert!(
+        placed.get("hint").is_none(),
+        "a success has no hint: {placed}"
+    );
+}
+
+#[test]
+fn the_readme_lists_every_status_word() {
+    let readme = include_str!("../README.md");
+    for w in [
+        "in-sync",
+        "stale",
+        "drifted",
+        "missing",
+        "loose-perms",
+        "unreadable",
+        "placed",
+        "out-of-scope",
+        "no-such-name",
+        "bad-path",
+        "path-not-allowed",
+        "denied",
+        "timed-out",
+        "approval-unavailable",
+        "record-failed",
+        "not-private",
+        "unsupported",
+        "store-error",
+        "io",
+        "bad-request",
+    ] {
+        assert!(
+            readme.contains(&format!("| `{w}` |")),
+            "the crate README has no table row for `{w}`"
+        );
+        if w != "placed" && w != "in-sync" {
+            assert!(
+                secretant_mcp::hint(w).is_some(),
+                "status word `{w}` has no hint"
+            );
+        }
+    }
+    assert!(secretant_mcp::hint("placed").is_none());
+    assert!(secretant_mcp::hint("in-sync").is_none());
+}
+
+#[test]
+fn a_placement_that_does_not_check_out_afterwards_removes_a_file_it_created() {
+    let r = rig(Mode::Flaky);
+    let out = r.safe.join("db.secret");
+    let got = call(&r.face, "deliver", &out);
+    assert_eq!(got["status"], "not-private");
+    assert!(got["version"].is_null(), "no version is reported");
+    assert!(!out.exists(), "the file this call created is removed again");
+}
+
+#[test]
+fn a_placement_that_does_not_check_out_afterwards_never_removes_a_file_that_was_already_there() {
+    let r = rig(Mode::Flaky);
+    let out = r.safe.join("db.secret");
+    std::fs::write(&out, b"was here before").unwrap();
+    let got = call(&r.face, "deliver", &out);
+    assert_eq!(got["status"], "not-private");
+    assert!(out.exists(), "a file that existed before is not deleted");
+}
+
+#[cfg(windows)]
+#[test]
+fn a_name_the_system_cannot_look_up_is_an_io_word_not_a_missing_file() {
+    let r = rig(Mode::Plain);
+    // `*` is not a legal file name character: the lookup itself fails, which is not "the file is absent".
+    let bad = r.safe.join("a*b");
+    assert_eq!(word(&r.face, "verify_placement", &bad), "io");
+    // Control: a legal name that is simply absent is `missing`.
+    assert_eq!(
+        word(&r.face, "verify_placement", &r.safe.join("ab")),
+        "missing"
+    );
+}

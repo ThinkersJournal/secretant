@@ -6,7 +6,10 @@
 //! (`C:\Users\RUNNER~1\...`), so a test that builds its paths from `tempfile::tempdir()` would be refused
 //! for a reason that has nothing to do with what it checks.
 
-#![allow(dead_code)]
+#![allow(
+    dead_code,
+    reason = "each test file uses some of these helpers, never all"
+)]
 
 use std::path::PathBuf;
 
