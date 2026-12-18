@@ -8,7 +8,7 @@ Use `SecretReader`. `SecretReader::open(config)` checks once that the store open
 
 - Unlock without a person: `ReadUnlock::Os` (the key is wrapped to the OS user: DPAPI on Windows; macOS Keychain and Linux Secret Service need the `os-keystore` feature). Add it once with `FileStore::add_os_wrap` from a session where the passphrase is known. `ReadUnlock::Passphrase` and `Recovery` need the text in the service's own memory, so prefer the OS wrap.
 - Errors are classes, never store text: `NotFound` (no such name), `Denied` (wrong unlock or user), `Unreachable` (missing, unreadable or damaged file), `TimedOut` (the call outlived `timeout`; its worker is abandoned and wipes any value it held when it finishes). `Unreachable` is worth one retry after a short pause; `Denied` and `NotFound` are not.
-- Since 0.2.26 a save replaces the store file in one rename, so a read that runs while another program saves sees the old file or the new one, never an absent file. On 0.2.18 and earlier a read in that instant could find no file and report `Unreachable`.
+- From 0.2.26 a save is an atomic replace: the new file is moved over the live path in one rename, so a read that runs while another program saves sees the old file or the new one.
 
 ## Writing
 

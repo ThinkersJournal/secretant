@@ -4,7 +4,7 @@ Rewritten 2026-12-18 by the lane. Current state only; history is in git.
 
 ## State
 - Repo ThinkersJournal/secretant. Cluster PM pm-ants; [READY] to pm-assist cc pm-ants. Gate allocates versions: push none.
-- main 2f9ea8f (0.2.27). crates.io has 0.2.18 (the PM publishes; tag v0.2.18). Landed 2026-12-17/18: #63 to #66 (mutation tests for deliver, maintain, store, cloudflare), #67 (a save replaces the store file in one rename so a reader never finds it absent; CI now tests secretant-mcp; every earlier mutation run repeated at `--jobs 1`), #68 (refusals carry a fixed hint; status words in crates/secretant-mcp/README.md; mcp survivors tested; hello tests and the no-hello binary in CI).
+- main 2f9ea8f (0.2.27). crates.io has 0.2.18 (the PM publishes; tag v0.2.18). Landed 2026-12-17/18: #63 to #66 (mutation tests for deliver, maintain, store, cloudflare), #67 (atomic replace on save; CI now tests secretant-mcp; every earlier mutation run repeated at `--jobs 1`), #68 (refusals carry a fixed hint; status words in crates/secretant-mcp/README.md; mcp survivors tested; hello tests and the no-hello binary in CI).
 - Mutation record `docs/MUTATION-RECORD.md`: deliver, maintain, store (Windows and Linux), cloudflare, secretant-mcp done at `--jobs 1`. Only the CLI (`src/main.rs`) is left.
 - Worktree secretant-wt-lane holds untracked .releaseant/ and supertool, so it is not removed (ask before removing). Remote branch lane/secretant (old, fcbd0a5) is audited safe-to-delete; the classifier denied the delete: needs the user, do not delete it yourself.
 - Public-wording rule (PM): a flaw stays in a private note until its fix ships; PR text is neutral from the first push.
