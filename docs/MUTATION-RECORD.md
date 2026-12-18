@@ -101,6 +101,7 @@ Open work: a mutation run on a runner where the key store answers (`os-store-pro
 | 1, tests as on main (c404de1) | 176 | 136 | 22 | 18 |
 | 2, with the tests of this change (d9d19ab; 21 more mutants: the new `hint` table) | 197 | 173 | 6 | 18 |
 | 3, `Face::deliver` and `Face::resolve` only, with two more tests | 22 | 19 | 2 | 1 |
+| 4, the binary without `hello` (`--features stdio --test binary`, only `src/bin/secretant-mcp.rs`) | 4 | 2 | 1 | 1 |
 
 (An earlier `--jobs 2`, features `audit` only run, 126 / 41 / 9, is not used: it compiled neither the hello nor the stdio code. Round 1's first attempt failed its baseline because `tests/wire.rs` failed on `main`, which CI did not run; fixed in #67.)
 
@@ -117,11 +118,12 @@ Round 1 survivors and what now catches each:
 - `Face::deliver` cleanup of a placement that does not check out (two mutants): `a_placement_that_does_not_check_out_afterwards_removes_a_file_it_created` and `..._never_removes_a_file_that_was_already_there` (a store whose second read disagrees with its first).
 - `Face::resolve` NotFound guard to `true`: `a_name_the_system_cannot_look_up_is_an_io_word_not_a_missing_file` (Windows only: `*` is not a legal file name character, so the lookup itself fails).
 
-**Survivors left (3):**
+**Survivors left (2), both equivalent:**
 
-1. `Face::deliver`, `again == p` guard to `true` (`lib.rs:411`). Equivalent. `resolve` returns `Ok` only when the canonical path equals the typed path (the exact-spelling rule), so for the same request the second `prepare` that succeeds always returns the same placement; the arm where it succeeds with a different one cannot be reached. A directory swapped after approval makes `prepare` fail, which the `_` arm handles and `a_directory_swapped_for_a_link_after_approval_does_not_redirect_the_write` pins.
-2. `Face::resolve`, `||` to `&&` in the first check (`lib.rs:484`). Equivalent in outcome: a relative path, or an absolute path with `..`, is refused by the exact-spelling comparison further down with the same word, `bad-path`. The first check is the cheaper, earlier refusal.
-3. `bin/secretant-mcp.rs:44`, `approver` returning a default. That is the arm for a build without `hello`, which `--all-features` does not compile; it is not measured here. `tests/binary.rs` runs that binary and checks it refuses every delivery. A run without `hello` would measure it.
+1. `Face::deliver`, `again == p` guard to `true` (`lib.rs:411`). `resolve` returns `Ok` only when the canonical path equals the typed path (the exact-spelling rule), so for the same request the second `prepare` that succeeds always returns the same placement; the arm where it succeeds with a different one cannot be reached. A directory swapped after approval makes `prepare` fail, which the `_` arm handles and `a_directory_swapped_for_a_link_after_approval_does_not_redirect_the_write` pins.
+2. `Face::resolve`, `||` to `&&` in the first check (`lib.rs:484`). Same outcome either way: a relative path, or an absolute path with `..`, is refused by the exact-spelling comparison further down with the same word, `bad-path`. The first check is the cheaper, earlier refusal.
+
+Round 4: the binary's `approver` for a build without `hello` (`bin/secretant-mcp.rs:44`) is caught by `a_build_without_hello_denies_every_delivery`. The one survivor in that run, the `hello` arm at `:40`, is code that build does not compile (cargo-mutants lists it regardless); it was caught in round 2, which compiles `hello`.
 
 ## Not yet run
 
