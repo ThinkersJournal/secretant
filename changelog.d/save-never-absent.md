@@ -1,0 +1,3 @@
+kind: a save no longer leaves the store file briefly absent
+---
+A save used to move the live store file aside to `.prev` and then move the new file in, so a reader that opened the store between the two moves found no file. It now copies the current file to `.prev` and moves the new file over the live path in one rename: a reader opens either the old file or the new one. Test: one handle saves 60 times while another opens the store in a loop; every open succeeds, and the loop is shown to have run. Behaviour otherwise unchanged (same `.prev`, same owner-only permissions, same `Changed` refusal).

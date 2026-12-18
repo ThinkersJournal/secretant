@@ -903,7 +903,8 @@ impl FileStore {
     }
 
     /// Write the whole store: new file beside the old one, flushed, then renamed
-    /// into place, keeping the previous generation as `<path>.prev`.
+    /// into place in one rename, keeping the previous generation as `<path>.prev` (a copy, so the live path
+    /// is never absent: a reader opens the old file or the new one).
     ///
     /// Refuses with [`StoreError::Changed`] when the file on disk is no longer the image this handle last
     /// read or wrote. The check and the rename are two steps, so two saves at the very same instant can
@@ -928,10 +929,12 @@ impl FileStore {
         f.write_all(&text).map_err(|_| StoreError::Io)?;
         f.sync_all().map_err(|_| StoreError::Io)?;
         drop(f);
-        if self.path.exists() {
-            // Replace the previous generation with the current file.
-            let _ = fs::remove_file(&prev);
-            fs::rename(&self.path, &prev).map_err(|_| StoreError::Io)?;
+        // Keep the current file as the previous generation by copying it, so the live path is never
+        // empty: the new image replaces it in one rename, and a reader sees the old file or the new one.
+        match fs::read(&self.path) {
+            Ok(current) => write_private_atomic(&prev, &current)?,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+            Err(_) => return Err(StoreError::Io),
         }
         fs::rename(&tmp, &self.path).map_err(|_| StoreError::Io)?;
         self.generation = to_hex(&nonce);
