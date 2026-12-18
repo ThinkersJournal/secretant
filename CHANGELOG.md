@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.2.27] — a refused placement now says what to change; the secretant-mcp mutation survivors are tested
+
+A path the face refuses used to come back as the bare word `bad-path`, so an agent given a Windows 8.3 short-name path (`RUNNER~1`, `PROGRA~1`) had no way to learn the fix. Each non-success placement result now carries a fixed `hint` sentence from a table (never built from the request, the path or the store), the `deliver` tool description names the path rule, and `crates/secretant-mcp/README.md` lists all 20 status words in one table. Hand-run with a short-name path: before, `"status":"bad-path"` and nothing else; the same file by its long path was `placed`. Tests: `tests/status_words.rs` (every word has a README row and a hint, a refusal carries it, a success does not).
+
+The 22 `secretant-mcp` survivors from the `--jobs 1` run are triaged in `docs/MUTATION-RECORD.md`: tests for `stale`, `drifted`, `store-error`, the audit chain failing on a changed record, every calendar day 1970 to 2400, the name-length boundary, the UNC prefix, the tool schemas and the server instructions, and `identity_error`; two equivalents named with their reasons (197 mutants: 176 caught, 18 unviable, 2 equivalent, 1 not compiled in that run and caught in another). CI also runs the `hello` tests (a fake consent channel, no person needed) and the binary built without `hello`, which must deny every delivery.
+
 ## [0.2.26] — a save no longer leaves the store file briefly absent; CI now tests secretant-mcp
 
 A save used to move the live store file aside to `.prev` and then move the new file in, so a reader that opened the store between the two moves found no file. It now copies the current file to `.prev` and moves the new file over the live path in one rename, so a reader opens either the old file or the new one. On Windows `fs::rename` over an existing file replaces it (MoveFileEx with replace); the new test `a_reader_never_finds_the_file_absent_or_unreadable_while_another_handle_saves` ran on Windows: one handle saves 60 times while another opens the store in a loop, every open succeeds, and the loop is shown to have run. The old save fails that test. Same `.prev`, same owner-only permissions, same `Changed` refusal.
