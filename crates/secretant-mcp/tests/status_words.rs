@@ -222,7 +222,7 @@ fn a_refusal_carries_a_fixed_hint_and_a_success_carries_none() {
 
 #[test]
 fn the_readme_lists_every_status_word() {
-    let readme = include_str!("../../../README.md");
+    let readme = include_str!("../README.md");
     for w in [
         "in-sync",
         "stale",
@@ -247,7 +247,7 @@ fn the_readme_lists_every_status_word() {
     ] {
         assert!(
             readme.contains(&format!("| `{w}` |")),
-            "README.md has no table row for `{w}`"
+            "the crate README has no table row for `{w}`"
         );
         if w != "placed" && w != "in-sync" {
             assert!(
