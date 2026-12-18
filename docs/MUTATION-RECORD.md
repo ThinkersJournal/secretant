@@ -92,20 +92,36 @@ No Windows run changed. The Linux run changed in both directions:
 
 Open work: a mutation run on a runner where the key store answers (`os-store-probe.yml` already runs those tests with the requirement set) is the place to measure the keystore ones; until then they stay "not measured", not "caught".
 
-## `secretant-mcp` (2026-12-18, branch with the wire fix, `--all-features`, `--jobs 1`)
+## `secretant-mcp` (2026-12-18, `--all-features`, `--jobs 1`)
 
-`cargo mutants -p secretant-mcp --all-features --no-shuffle --jobs 1 --timeout 600 -- --locked`, build slot target directory, tree committed and clean. 176 mutants: 136 caught, 22 missed, 18 unviable. (An earlier `--jobs 2` run of the same crate, 126 / 41 / 9 with features `audit` only, is not used: it compiled neither the hello nor the stdio code.) The first attempt failed its baseline because `tests/wire.rs` failed on `main` (it is not run by CI); fixed in the same change.
+`cargo mutants -p secretant-mcp --all-features --no-shuffle --jobs 1 --timeout 600 -- --locked`, run through the build slot (its shared target directory; one build at a time), from a tree with no uncommitted tracked changes.
 
-Survivors, not yet analysed (a test per one, or a reason, comes next):
+| Round | Mutants | Caught | Missed | Unviable |
+|---|---|---|---|---|
+| 1, tests as on main (c404de1) | 176 | 136 | 22 | 18 |
+| 2, with the tests of this change (d9d19ab; 21 more mutants: the new `hint` table) | 197 | 173 | 6 | 18 |
+| 3, `Face::deliver` and `Face::resolve` only, with two more tests | 22 | 19 | 2 | 1 |
 
-- `Face::deliver` `lib.rs:407` match guard `again == p`; `:431` `delete !` and `&&` to `||`
-- `Face::resolve` `lib.rs:480` `||` to `&&`; `:520` NotFound guard to `true`
-- `state_word` `lib.rs:587`, `:588` (arms `Stale`, `Drifted`); `deliver_word` `:598` (arm `Store`); `plain` `:609` UNC guard
-- `AuditTrail::verify` `audit.rs:74` to `Ok(())`; `rfc3339_utc` `audit.rs:88` (three operators)
-- `HelloApprover::identity_error` `hello.rs:63` to `Some("")` and `Some("xyzzy")`
-- `serve.rs`: `schema` `:52`, `:53`; `placements_schema` `:59`; `get_info` `:96`
-- `subject.rs:48` `format`, `>` to `==` and `>=`
-- `bin/secretant-mcp.rs:44` `approver`
+(An earlier `--jobs 2`, features `audit` only run, 126 / 41 / 9, is not used: it compiled neither the hello nor the stdio code. Round 1's first attempt failed its baseline because `tests/wire.rs` failed on `main`, which CI did not run; fixed in #67.)
+
+Round 1 survivors and what now catches each:
+
+- `state_word` arms `Stale`, `Drifted`: `verify_says_in_sync_stale_drifted_and_missing`.
+- `deliver_word` arm `Store(_)`: `a_store_that_cannot_be_read_is_a_store_error_not_a_missing_name`.
+- `plain` UNC guard: the unit test `the_verbatim_prefix_is_stripped_but_a_unc_path_is_left_alone`.
+- `AuditTrail::verify -> Ok(())`: `a_record_changed_in_place_makes_the_chain_fail_to_verify`.
+- `rfc3339_utc` (three operators): `every_day_from_1970_to_2400_is_right`, a day-by-day walk of the calendar.
+- `HelloApprover::identity_error`: `the_reason_no_requester_was_placed_is_reported_and_only_then`.
+- `serve.rs` `schema`, `placements_schema`, `get_info`: the unit tests `four_tools_each_with_an_object_schema_and_the_placements_shape` and `the_server_says_what_it_is_and_that_no_tool_returns_a_value`.
+- `subject::format` `>` to `==` and `>=`: `a_name_may_be_exactly_the_cap_and_one_more_is_too_long`.
+- `Face::deliver` cleanup of a placement that does not check out (two mutants): `a_placement_that_does_not_check_out_afterwards_removes_a_file_it_created` and `..._never_removes_a_file_that_was_already_there` (a store whose second read disagrees with its first).
+- `Face::resolve` NotFound guard to `true`: `a_name_the_system_cannot_look_up_is_an_io_word_not_a_missing_file` (Windows only: `*` is not a legal file name character, so the lookup itself fails).
+
+**Survivors left (3):**
+
+1. `Face::deliver`, `again == p` guard to `true` (`lib.rs:411`). Equivalent. `resolve` returns `Ok` only when the canonical path equals the typed path (the exact-spelling rule), so for the same request the second `prepare` that succeeds always returns the same placement; the arm where it succeeds with a different one cannot be reached. A directory swapped after approval makes `prepare` fail, which the `_` arm handles and `a_directory_swapped_for_a_link_after_approval_does_not_redirect_the_write` pins.
+2. `Face::resolve`, `||` to `&&` in the first check (`lib.rs:484`). Equivalent in outcome: a relative path, or an absolute path with `..`, is refused by the exact-spelling comparison further down with the same word, `bad-path`. The first check is the cheaper, earlier refusal.
+3. `bin/secretant-mcp.rs:44`, `approver` returning a default. That is the arm for a build without `hello`, which `--all-features` does not compile; it is not measured here. `tests/binary.rs` runs that binary and checks it refuses every delivery. A run without `hello` would measure it.
 
 ## Not yet run
 

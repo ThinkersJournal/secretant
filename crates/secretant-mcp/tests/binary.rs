@@ -139,3 +139,75 @@ fn a_real_session_over_stdio() {
     drop(stdin);
     let _ = child.wait();
 }
+
+/// Without the `hello` feature the binary has no way to ask a person, so it must refuse every delivery
+/// itself, even for a path that is allowed and a name that is in scope.
+#[cfg(all(windows, not(feature = "hello")))]
+#[test]
+fn a_build_without_hello_denies_every_delivery() {
+    let d = common::tempdir();
+    let store = d.path().join("s.secretant");
+    let pw = SecretValue::from_string("pw".into());
+    let mut s = FileStore::create_with_params(
+        &store,
+        &pw,
+        KdfParams {
+            m_kib: 8,
+            t: 1,
+            p: 1,
+        },
+    )
+    .unwrap();
+    s.add_os_wrap().unwrap();
+    s.put(
+        "proj_db",
+        SecretValue::from_string(CANARY.into()),
+        BTreeMap::new(),
+    )
+    .unwrap();
+    let safe = d.path().join("safe");
+    std::fs::create_dir(&safe).unwrap();
+    let target = safe.join("db.secret");
+    let cfg = d.path().join("h.json");
+    std::fs::write(
+        &cfg,
+        json!({"role":"r","prefixes":["proj_"],"store":store,"ledger":d.path().join("l.json"),
+        "record":d.path().join("rec.jsonl"),"roots":[{"path":safe,"agent_unreadable":true}]})
+        .to_string(),
+    )
+    .unwrap();
+    let mut child = Command::new(BIN)
+        .arg("--config")
+        .arg(&cfg)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .spawn()
+        .unwrap();
+    let mut stdin = child.stdin.take().unwrap();
+    let mut out = BufReader::new(child.stdout.take().unwrap());
+    let mut ask = |v: serde_json::Value, expect_reply: bool| {
+        writeln!(stdin, "{v}").unwrap();
+        let mut l = String::new();
+        if expect_reply {
+            out.read_line(&mut l).unwrap();
+        }
+        l
+    };
+    ask(
+        json!({"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"t","version":"0"}}}),
+        true,
+    );
+    ask(
+        json!({"jsonrpc":"2.0","method":"notifications/initialized"}),
+        false,
+    );
+    let del = ask(
+        json!({"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"deliver","arguments":{"placements":[{"name":"proj_db","path":target.to_string_lossy()}]}}}),
+        true,
+    );
+    drop(stdin);
+    let _ = child.wait();
+    assert!(del.contains("denied"), "{del}");
+    assert!(!target.exists(), "nothing was placed");
+    assert!(!del.contains(CANARY));
+}
