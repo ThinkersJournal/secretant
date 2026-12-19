@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.3.4] — Added
+
+Updated configurant, serde_json and rmcp to their latest versions. The `secretant cloudflare` command can now be tested end to end against a fake API on this machine through a test-only feature, `test-base-url`: it is off by default, is not part of any install line, and accepts only an `http` address on localhost, so the API token cannot be sent anywhere else. New tests for the redacted debug text of the read handles and for the prompt's refusal without a terminal; mutation record extended to `read`, `value`, `prompt` and the installer files.
+
 ## [0.3.3] — deliver plan, apply and verify name the target on every line
 
 Each line of `secretant deliver plan`, `apply` and `verify` now reads `NAME word: TARGET` (an environment file's target ends with its variable in brackets), so placements of one secret in several files can be told apart; before, only blocked and failed lines named the target. A line still starts with the name and the word. No value is ever in a line (the canary test covers plan, apply and verify). README and UPGRADING say so.
