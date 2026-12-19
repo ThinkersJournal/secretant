@@ -30,3 +30,19 @@
 **Fixed in the README by the PR that records this repeat:** the bare `secretant init` line now says it needs a terminal; `store.json.prev` appears after the first change, not at `init`; both optional features (`cloudflare`, `os-keystore`) are named; why a value as an argument is refused; native paths and existing parent directories for `deliver`.
 
 **Not fixed here (a code change, for the cluster PM):** the delivery error "a target could not be read or written" does not say which target or why, and `deliver plan` says "create" for a target whose parent directory is missing. Any new wording must name the target and the cause class, never a value.
+
+## Registry repeat: secretant 0.2.28 from crates.io (2026-12-19)
+
+**Method.** A fresh Sonnet agent, README only (the registry copy of 0.2.28), `cargo add secretant@0.2.28`, the binary from `cargo install secretant --version 0.2.28`, native Windows paths. crates.io max version, the tag `v0.2.28` on origin and docs.rs `doc_status` (true) were read by the lane before the trial.
+
+| Task | Outcome |
+|---|---|
+| Library | Worked first time (the README example with its hidden lines made visible). |
+| Command line | `init`, `put`, `list`, `run`, `deliver plan/apply/verify` worked first time. A missing parent directory: `plan` says `blocked: the parent directory of <path> does not exist`, `apply` says the target's parent directory does not exist, nothing is created. (One failure was Git Bash rewriting `/c` in a `cmd /c` argument: not the crate.) |
+| Refused save | Worked first time with the README's two-handle example and `put_with_retry`. |
+| Service use | Reading and the retry pattern found; not found: whether a reader sees later writes, other `ReadUnlock` variants, which error means what. |
+| Protection claims | Held: a canary value appeared in no output, error, `--help`, store file, `.prev` or ledger. (The canary used as an entry *name* is shown by `list`, as designed.) |
+
+**Fixed in the README by the PR that records this repeat:** what each `deliver` word and the exit statuses 0, 1 and 2 mean; the ledger file beside the manifest holds no values; a pointer to `docs/SERVICE-GUIDE.md` (new, answers the three service gaps).
+
+**Not fixed:** whether an empty value is allowed by `put` (not checked); an example of `run` that works under Git Bash.
