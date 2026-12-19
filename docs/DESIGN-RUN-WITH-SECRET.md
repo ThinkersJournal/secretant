@@ -26,4 +26,10 @@ A canary secret and a child program that prints it in each form the redactor cla
 2. New consent kind from the consent lane, or hold the tool until it exists. Recommend hold: reusing `Secret` would show the human the wrong question.
 3. Does capant want the tool's description to carry the decision-3 limit verbatim?
 
+## Ruled by pm-ants 2026-12-19, pending CireSnave's objection
+1. Per-call approval of the full argv; no pre-approved argv in slice 2. Deferred: a host pre-approving one EXACT argv (never a pattern), only if a real agent loop shows per-call is too chatty.
+2. Hold the tool until the consent kind (`SecretRun`, `OneUse`) exists. SecretRun kind owner: consent lane (user-request crate), ask sent by PM 2026-12-19. Trigger to resume: a user-request release with SecretRun on crates.io.
+3. Yes: the tool description carries the decision-3 limit verbatim (redaction is a backstop; the human approving the argv is the control).
+Until the kind exists no MCP tool is registered and no release line announces it.
+
 — lane: secretant

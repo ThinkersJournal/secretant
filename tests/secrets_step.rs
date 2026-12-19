@@ -106,6 +106,9 @@ fn a_typed_value_appears_in_no_plan_report_error_or_the_store_file() {
     )
     .unwrap();
     let mut shown = format!("{plan:?}");
+    // The plan prints its actions by name, and only that.
+    assert!(shown.starts_with("SecretsPlan"), "{shown}");
+    assert!(shown.contains("RESEND_API_KEY") && shown.contains("TOTP_ENCRYPTION_KEY"));
     let report = apply_secrets(&mut s, plan).unwrap();
     shown += &format!("{report:?}");
     let found = read_back_secrets(&s, &["RESEND_API_KEY", "TOTP_ENCRYPTION_KEY", "ABSENT"]);

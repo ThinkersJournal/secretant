@@ -70,6 +70,10 @@ fn plan_apply_and_read_back_place_every_value_and_show_none() {
     let ps = placements(r.dir.path());
     let plan = plan_place(&r.store, &r.ledger, ps.clone());
     assert_eq!(plan.actions(), [(0, Action::Create), (1, Action::Create)]);
+    assert!(
+        !plan.is_noop(),
+        "a plan that creates two targets is not a no-op"
+    );
     let mut shown = format!("{plan:?} {:?}", probe_place(&r.store, &r.ledger, &ps));
     let done = apply_place(&r.store, &mut r.ledger, &plan).unwrap();
     shown += &format!("{done:?}");
@@ -85,6 +89,7 @@ fn plan_apply_and_read_back_place_every_value_and_show_none() {
     );
     let back = read_back_place(&r.store, &r.ledger, &ps);
     shown += &format!("{back:?}");
+    assert_eq!(back.len(), 2, "one state per placement");
     assert!(back.iter().all(|(_, s)| *s == State::InSync));
     assert!(!shown.contains(CANARY) && !shown.contains("b-one"));
     // Control: the search finds what is shown (a variable name).
@@ -138,6 +143,10 @@ fn a_target_changed_after_the_plan_is_refused_and_nothing_is_written() {
     assert_eq!(
         apply_place(&r.store, &mut r.ledger, &plan).err(),
         Some(PlaceError::StalePlan)
+    );
+    assert_eq!(
+        PlaceError::StalePlan.to_string(),
+        "the targets changed since the plan was made: plan again"
     );
     assert_eq!(
         fs::read_to_string(r.dir.path().join("a.txt")).unwrap(),

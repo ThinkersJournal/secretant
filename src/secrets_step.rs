@@ -312,4 +312,35 @@ mod tests {
         }
         assert_eq!(base64_standard(&[0xfb, 0xff, 0xfe]), "+//+");
     }
+
+    #[test]
+    fn each_error_has_its_own_sentence_and_a_store_bad_name_stays_a_bad_name() {
+        let all = [
+            (
+                SecretsError::StalePlan,
+                "the store changed since the plan was made: plan again",
+            ),
+            (SecretsError::EmptyValue, "a secret value is empty"),
+            (
+                SecretsError::DuplicateName,
+                "the same name was asked for twice",
+            ),
+            (
+                SecretsError::BadName,
+                "a name is empty or has a control character",
+            ),
+            (
+                SecretsError::Io,
+                "the store could not be written; it is as it was",
+            ),
+        ];
+        for (e, s) in all {
+            assert_eq!(e.to_string(), s);
+        }
+        assert_eq!(
+            SecretsError::from(StoreError::BadName),
+            SecretsError::BadName
+        );
+        assert_eq!(SecretsError::from(StoreError::NotFound), SecretsError::Io);
+    }
 }

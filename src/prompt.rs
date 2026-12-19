@@ -105,6 +105,19 @@ mod tests {
         }
     }
 
+    /// Without a terminal on both ends the real prompt refuses and reads nothing. (Run from a real
+    /// terminal there is nothing to check: asking would wait for a person.)
+    #[test]
+    fn the_real_prompt_refuses_without_a_terminal() {
+        if std::io::stdin().is_terminal() && std::io::stderr().is_terminal() {
+            return;
+        }
+        assert_eq!(
+            Terminal.secret("Passphrase: ").err(),
+            Some(AskError::NoTerminal)
+        );
+    }
+
     #[test]
     fn a_new_passphrase_is_asked_twice_and_must_match() {
         let mut m = mock(&["CANARY-pass-1c", "CANARY-pass-1c"]);
