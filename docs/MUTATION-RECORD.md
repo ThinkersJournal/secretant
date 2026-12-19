@@ -134,7 +134,10 @@ Round 4: the binary's `approver` for a build without `hello` (`bin/secretant-mcp
 | 1, whole file | main 2f9ea8f | 88 | 45 | 31 | 12 |
 | 2, only the functions the fix changed or added (`--re`) | the fix, first form | 47 | 45 | 2 | 0 |
 | 3, `out_of_sync` and `go` | after run 2's two survivors | 9 | 8 | 1 | 0 |
-| 4, `still_bad` and `go` (final) | the tree of this change | 8 | 8 | 0 | 0 |
+| 4, `still_bad` and `go` | the tree of this change | 8 | 8 | 0 | 0 |
+| 5, `go` after the empty-value guard on `put` and `rotate` was added | head ec15ab0 plus the fragment | 6 | 6 | 0 | 0 |
+
+Run 5 caught: `go` `How::Passphrase`, `How::Env`, `How::Prompt` arms (`main.rs:483-485`), `==` to `!=` at `:581` and `:718`, and `delete !` at `:649`. cargo-mutants makes no mutant of the empty-value guard itself (`if value.is_empty() { return Err(..) }` has no operator or match arm to change), so it was measured by hand: with the condition made `false && value.is_empty()`, `an_empty_value_is_refused_by_put_and_rotate_and_changes_nothing` fails (`tests/cli.rs:94`); with the guard restored it passes.
 
 Runs 2 to 4 re-measure only the functions that changed; the rest of the file is unchanged since run 1 and was not rerun.
 
