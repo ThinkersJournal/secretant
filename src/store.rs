@@ -2190,6 +2190,62 @@ mod tests {
         );
     }
 
+    /// The Keychain / Secret Service wrap itself, not through `add_os_wrap` (which on Linux falls back
+    /// to `systemd-creds` and would hide a broken keystore). CI sets SECRETANT_OS_WRAP_REQUIRED=1.
+    #[cfg(all(feature = "os-keystore", any(target_os = "macos", target_os = "linux")))]
+    #[test]
+    fn os_wrap_keystore_itself_holds_the_key_and_gives_it_back_only_for_its_own_item() {
+        let data = b"CANARY-keystore-direct-3e9a";
+        let Some(blob) = os::protect(data) else {
+            assert!(
+                std::env::var_os("SECRETANT_OS_WRAP_REQUIRED").is_none(),
+                "the OS key store is required here but did not answer"
+            );
+            eprintln!("skipped: no OS key store (set SECRETANT_OS_WRAP_REQUIRED=1 to require it)");
+            return;
+        };
+        // The blob is only an item name: the data is not in it.
+        assert!(!String::from_utf8_lossy(&blob).contains("CANARY"));
+        assert_eq!(
+            os::unprotect(&blob).as_deref().map(|v| &v[..]),
+            Some(&data[..])
+        );
+        // Another item name, a name that is not text, and nothing at all give nothing.
+        let mut other = blob.clone();
+        other[0] = if other[0] == b'0' { b'1' } else { b'0' };
+        assert!(os::unprotect(&other).is_none());
+        assert!(os::unprotect(&[0xff, 0xfe]).is_none());
+        assert!(os::unprotect(b"").is_none());
+        // Two protections of the same data are two items.
+        assert_ne!(os::protect(data).unwrap(), blob);
+    }
+
+    /// `systemd-creds` itself: a damaged credential and an empty result are no key.
+    #[cfg(all(feature = "os-keystore", target_os = "linux"))]
+    #[test]
+    fn systemd_creds_returns_a_key_only_for_a_good_credential_with_something_in_it() {
+        let data = b"CANARY-systemd-direct-61fb";
+        let Some(blob) = os::systemd_creds::protect(data) else {
+            assert!(
+                std::env::var_os("SECRETANT_SYSTEMD_CREDS_REQUIRED").is_none(),
+                "systemd-creds is required here but failed"
+            );
+            eprintln!("skipped: no user systemd-creds (set SECRETANT_SYSTEMD_CREDS_REQUIRED=1)");
+            return;
+        };
+        assert_eq!(
+            os::systemd_creds::unprotect(&blob)
+                .as_deref()
+                .map(|v| &v[..]),
+            Some(&data[..])
+        );
+        assert!(os::systemd_creds::unprotect(b"not a credential").is_none());
+        // A credential that decrypts to nothing is not a key.
+        if let Some(empty) = os::systemd_creds::protect(b"") {
+            assert!(os::systemd_creds::unprotect(&empty).is_none());
+        }
+    }
+
     #[cfg(unix)]
     #[test]
     fn store_file_is_owner_only_on_unix() {

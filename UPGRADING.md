@@ -1,6 +1,8 @@
 # Upgrading
 
-## From 0.2.28
+## 0.2.28 to 0.3.0
+
+Breaking for scripts only; for a program that uses the library nothing changes. Take it with `cargo update -p secretant` (or `cargo add secretant@0.3.0`).
 
 **Behaviour you may meet.** `secretant put` and `secretant rotate` refuse an empty value (nothing on standard input, or only a line break): they print `secretant: the value is empty; nothing was stored` and exit 1, and the store is not changed. A script that stored an empty secret on purpose now fails at that step; the command line has no way to store an empty value (the library's `put` still accepts one).
 
