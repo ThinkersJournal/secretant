@@ -46,3 +46,20 @@
 **Fixed in the README by the PR that records this repeat:** what each `deliver` word and the exit statuses 0, 1 and 2 mean; the ledger file beside the manifest holds no values; a pointer to `docs/SERVICE-GUIDE.md` (new, answers the three service gaps).
 
 **Fixed afterwards in the same PR:** `put` and `rotate` refuse an empty value (test `an_empty_value_is_refused_by_put_and_rotate_and_changes_nothing`); the README says so, and gives the Git Bash forms of `run` (`cmd //c`, `MSYS_NO_PATHCONV=1`), each run in Git Bash by the lane.
+
+## Registry repeat: secretant 0.3.0 from crates.io (2026-12-19)
+
+**Method.** As for 0.2.28: a fresh Sonnet agent, README only (registry copy of 0.3.0), `cargo add secretant@0.3.0`, `cargo install secretant --version 0.3.0`, Git Bash. crates.io max version (0.3.0), tag `v0.3.0` (peels to 79bee2c) and docs.rs `doc_status` (true) were read by the lane first.
+
+| Task | Outcome |
+|---|---|
+| Library | Worked (the agent skipped the `tempfile` line and used a fixed directory; compiled and ran). |
+| Command line | `init`, `put`, `list`, `rotate`, `run` worked. `cmd /c` in Git Bash opened an interactive `cmd`, as predicted; `cmd //c` and `MSYS_NO_PATHCONV=1` printed the value. The warning was in the Notes list, easy to miss. |
+| Empty value | Worked as the README says: `put` and `rotate` with no input or a bare newline print `secretant: the value is empty; nothing was stored`, exit 1; nothing created, the old value kept. |
+| `deliver` | Every word and exit status (0, 1, 2) matched the README paragraph (`unchanged`, `loose-permissions`, `unreadable` not exercised). Lines name the secret, not the target. |
+| Service pointer | `docs/SERVICE-GUIDE.md` is in the crate package; the README said "in the repository". |
+| Protection | Held: the canary appeared in no output, error, help, store, `.prev` or ledger. |
+
+**Fixed in the README by the PR that records this repeat:** the Git Bash note now sits under the first `run` example; the `init` line names `--passphrase-env init` for scripts; the output order is the manifest order; the service guide is said to be in the crate package (docs.rs does not show it); the `secretant-mcp` README link is an absolute URL (that crate is not in the package).
+
+**Not fixed:** `deliver plan` and `verify` lines name the secret, not the target, so three placements of one secret are told apart by order only (a possible output change; for the cluster PM); the README does not say that a rotate to a byte-identical value verifies as `in-sync`.

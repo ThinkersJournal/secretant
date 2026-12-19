@@ -44,11 +44,13 @@ assert_eq!(reader.get("API_TOKEN")?.expose(), b"s3cret");
 The same from the command line (the value is read from standard input or the terminal, never an argument):
 
 ```sh
-secretant init                       # on a terminal: asks for a new passphrase, twice, no echo (no terminal: see the notes below)
+secretant init                       # on a terminal: asks for a new passphrase, twice, no echo (from a script, no terminal: `secretant --passphrase-env init`, see the notes below)
 export SECRETANT_PASSPHRASE='the passphrase you chose'   # read only because --passphrase-env asks for it by name
 echo -n 's3cret' | secretant --passphrase-env put API_TOKEN
 secretant --passphrase-env run API_TOKEN -- my-program   # the value is in the program's environment only
 ```
+
+In Git Bash on Windows, write `cmd //c` (not `cmd /c`) after `--`, or set `MSYS_NO_PATHCONV=1`: see the notes below.
 
 A long-running service that writes should treat `StoreError::Changed` as "open again and repeat", not as a failure. The two handles below stand in for two programs; the second save is refused, and the retry reopens the store and succeeds:
 
@@ -104,9 +106,9 @@ Notes for a first run:
 
   Use native paths for your system (on Windows `C:/Users/you/app/token`, not a Git Bash `/c/...` path), and make sure each target's parent directory exists. `secretant deliver plan manifest.json` shows what would happen, `apply` does it, `verify` compares; none prints a value.
 
-  What each says, one line per placement: `plan` prints `create`, `update`, `unchanged` or `blocked` (the parent directory is missing); `apply` prints `placed version N` or `failed` with the cause; `verify` prints `in-sync`, `stale` (a newer version exists), `drifted` (it holds a value no version placed, as after a hand edit), `missing`, `loose-permissions` (right value, readable by other users) or `unreadable`. The exit status is 0 when everything is fine, 1 when any placement is blocked, failed or not in sync, and 2 for a wrong command line. `deliver` keeps its ledger in `manifest.json.ledger.json` beside the manifest: names, targets and versions, never a value; it is where `verify` gets its baseline.
+  What each says, one line per placement, in the order of the manifest: `plan` prints `create`, `update`, `unchanged` or `blocked` (the parent directory is missing); `apply` prints `placed version N` or `failed` with the cause; `verify` prints `in-sync`, `stale` (a newer version exists), `drifted` (it holds a value no version placed, as after a hand edit), `missing`, `loose-permissions` (right value, readable by other users) or `unreadable`. The exit status is 0 when everything is fine, 1 when any placement is blocked, failed or not in sync, and 2 for a wrong command line. `deliver` keeps its ledger in `manifest.json.ledger.json` beside the manifest: names, targets and versions, never a value; it is where `verify` gets its baseline.
 
-  A program that stays running and reads secrets itself should read `docs/SERVICE-GUIDE.md` in the repository: how `SecretReader` sees later writes, the ways to unlock it without a person, and which error means what.
+  A program that stays running and reads secrets itself should read `docs/SERVICE-GUIDE.md` (it is in the crate package under `docs/`, and in the repository; docs.rs does not show it): how `SecretReader` sees later writes, the ways to unlock it without a person, and which error means what.
 
 `secretant --help` lists every command: `init put rotate get list run backup restore-test restore doctor export import deliver cloudflare`.
 
@@ -122,7 +124,7 @@ Notes for a first run:
 
 ## The agent face (`secretant-mcp`, not published)
 
-An agent reaches the store through four tools: `list_names`, `ledger_read`, `verify_placement` and `deliver`. None returns a value, and a refused placement carries a fixed `hint` saying what to change. All the status words, with what each means, are in [`crates/secretant-mcp/README.md`](crates/secretant-mcp/README.md).
+An agent reaches the store through four tools: `list_names`, `ledger_read`, `verify_placement` and `deliver`. None returns a value, and a refused placement carries a fixed `hint` saying what to change. All the status words, with what each means, are in [`crates/secretant-mcp/README.md`](https://github.com/ThinkersJournal/secretant/blob/main/crates/secretant-mcp/README.md).
 
 ## What it does not do
 
