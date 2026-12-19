@@ -1,3 +1,0 @@
-kind: put and rotate refuse an empty value
----
-`secretant put` and `secretant rotate` now refuse an empty value (nothing on standard input, or only a line break): they print `secretant: the value is empty; nothing was stored` and exit 1, and the store is not changed. A script that stored an empty secret on purpose now fails at that step; the command line has no way to store an empty value (the library's `put` still accepts one). The README now says what every `deliver` word and exit status means, names the ledger file, gives the Git Bash forms of `run` (`cmd //c`, `MSYS_NO_PATHCONV=1`) and points services to `docs/SERVICE-GUIDE.md`. UPGRADING has the entry.
