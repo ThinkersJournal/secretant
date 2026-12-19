@@ -233,7 +233,13 @@ fn deliver_plan_apply_verify_never_shows_a_value() {
 
     let plan = r.cmd(&["deliver", "plan", m], "");
     assert!(plan.status.success());
-    assert!(text(&plan.stdout).contains("create"));
+    // Each line names the secret, the word and the target (the env file also its variable).
+    let file_line = format!("{NAME} create: {}", out_file.display());
+    let env_line = format!("{NAME} create: {} (DB_URL)", dir.join("app.env").display());
+    assert_eq!(
+        text(&plan.stdout).lines().collect::<Vec<_>>(),
+        [file_line.as_str(), env_line.as_str()]
+    );
     assert!(!out_file.exists(), "plan must write nothing");
     no_canary(&plan);
 
@@ -244,13 +250,19 @@ fn deliver_plan_apply_verify_never_shows_a_value() {
 
     let ok = r.cmd(&["deliver", "verify", m], "");
     assert!(ok.status.success());
-    assert!(text(&ok.stdout).contains("in-sync"));
+    assert_eq!(
+        text(&ok.stdout).lines().collect::<Vec<_>>(),
+        [
+            format!("{NAME} in-sync: {}", out_file.display()).as_str(),
+            format!("{NAME} in-sync: {} (DB_URL)", dir.join("app.env").display()).as_str()
+        ]
+    );
 
     // a hand edit is reported as drift, exit 1, and the report holds no value
     std::fs::write(&out_file, b"hand edit").unwrap();
     let drift = r.cmd(&["deliver", "verify", m], "");
     assert_eq!(drift.status.code(), Some(1));
-    assert!(text(&drift.stdout).contains("drifted"));
+    assert!(text(&drift.stdout).contains(&format!("{NAME} drifted: {}", out_file.display())));
     no_canary(&drift);
     assert!(!text(&drift.stdout).contains("hand edit"));
 }
@@ -852,7 +864,7 @@ fn deliver_names_the_target_and_the_cause_and_plan_agrees_with_apply() {
     let apply = r.cmd(&["deliver", "apply", m], "");
     no_canary(&apply);
     assert!(apply.status.success(), "{}", text(&apply.stdout));
-    assert!(text(&apply.stdout).contains("placed version 1"));
+    assert!(text(&apply.stdout).contains("placed version 1: "));
 }
 
 #[cfg(windows)]
