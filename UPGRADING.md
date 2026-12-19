@@ -1,5 +1,9 @@
 # Upgrading
 
+## After 0.3.1
+
+`secretant deliver plan`, `apply` and `verify` now end each line with the target: `NAME create: /path/to/file`, `NAME in-sync: /path/to/app.env (DB_URL)`, `NAME placed version 3: /path/to/file`. The words are unchanged, and a line still starts with the name and the word, so a script that matches on those keeps working; a script that compared a whole line to `NAME word` must now match the start of it. (Lines for a blocked or failed placement already named the target.)
+
 ## 0.2.28 to 0.3.0
 
 Breaking for scripts only; for a program that uses the library nothing changes. Take it with `cargo update -p secretant` (or `cargo add secretant@0.3.0`).

@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.3.3] — deliver plan, apply and verify name the target on every line
+
+Each line of `secretant deliver plan`, `apply` and `verify` now reads `NAME word: TARGET` (an environment file's target ends with its variable in brackets), so placements of one secret in several files can be told apart; before, only blocked and failed lines named the target. A line still starts with the name and the word. No value is ever in a line (the canary test covers plan, apply and verify). README and UPGRADING say so.
+
 ## [0.3.2] — README: Git Bash note by the run example, the manifest order of deliver lines, where the service guide is
 
 From a registry trial of 0.3.0 (`docs/FRESH-EYES-TRIAL.md`): the Git Bash `cmd //c` note sits under the first `run` example; `deliver` lines are said to be in manifest order; `docs/SERVICE-GUIDE.md` is said to be in the crate package; the `init` line shows the scripted form; the `secretant-mcp` README link is absolute.

@@ -310,6 +310,18 @@ fn still_bad(bad: bool, st: State) -> bool {
     bad || st != State::InSync
 }
 
+/// One report line: the secret's name, what happened, and the target (the file, and for an
+/// environment file the variable), so placements of one secret in several files can be told apart.
+/// Never a value.
+fn placement_line(p: &Placement, what: &str) -> String {
+    match &p.target {
+        Target::File(path) => format!("{} {what}: {}", p.name, path.display()),
+        Target::EnvFile { path, var } => {
+            format!("{} {what}: {} ({var})", p.name, path.display())
+        }
+    }
+}
+
 fn plan_word(a: Action) -> &'static str {
     match a {
         Action::Create => "create",
@@ -723,14 +735,20 @@ fn go(cli: Cli, ask: &mut dyn Ask) -> Result<ExitCode, Fail> {
                                 placements[i].target.path().display()
                             );
                         } else {
-                            println!("{} {word}", placements[i].name);
+                            println!("{}", placement_line(&placements[i], word));
                         }
                     }
                 }
                 Mode::Apply => {
                     for o in secretant::apply(&s, &mut ledger, &placements) {
                         match o.result {
-                            Ok(v) => println!("{} placed version {v}", placements[o.index].name),
+                            Ok(v) => println!(
+                                "{}",
+                                placement_line(
+                                    &placements[o.index],
+                                    &format!("placed version {v}")
+                                )
+                            ),
                             Err(e) => {
                                 bad = true;
                                 println!(
@@ -745,7 +763,7 @@ fn go(cli: Cli, ask: &mut dyn Ask) -> Result<ExitCode, Fail> {
                 Mode::Verify => {
                     for (i, st) in secretant::verify(&s, &ledger, &placements) {
                         bad = still_bad(bad, st);
-                        println!("{} {}", placements[i].name, verify_word(st));
+                        println!("{}", placement_line(&placements[i], verify_word(st)));
                     }
                 }
             }
@@ -992,6 +1010,29 @@ mod word_tests {
         for bad in ["", "1A", "A-B", "A B", "A=B", "a.b"] {
             assert!(!valid_env_name(bad), "{bad:?}");
         }
+    }
+
+    #[test]
+    fn a_report_line_names_the_secret_what_happened_and_the_target() {
+        let file = Placement {
+            name: "DB".into(),
+            target: Target::File(PathBuf::from("out/db")),
+        };
+        assert_eq!(
+            placement_line(&file, "create"),
+            format!("DB create: {}", PathBuf::from("out/db").display())
+        );
+        let env = Placement {
+            name: "DB".into(),
+            target: Target::EnvFile {
+                path: PathBuf::from("app.env"),
+                var: "DB_URL".into(),
+            },
+        };
+        assert_eq!(
+            placement_line(&env, "placed version 3"),
+            "DB placed version 3: app.env (DB_URL)"
+        );
     }
 
     #[test]
