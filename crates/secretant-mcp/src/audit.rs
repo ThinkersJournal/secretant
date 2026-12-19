@@ -107,7 +107,8 @@ mod tests {
     /// (a whole 400-year cycle and more, so every term of the closed form is exercised).
     #[test]
     fn every_day_from_1970_to_2400_is_right() {
-        let leap = |y: u64| (y % 4 == 0 && y % 100 != 0) || y % 400 == 0;
+        let leap =
+            |y: u64| (y.is_multiple_of(4) && !y.is_multiple_of(100)) || y.is_multiple_of(400);
         let (mut y, mut m, mut d) = (1970u64, 1u64, 1u64);
         let mut days = 0u64;
         while y < 2400 {

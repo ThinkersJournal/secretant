@@ -4,16 +4,17 @@ Rewritten 2026-12-18 by the lane. Current state only; history is in git.
 
 ## State
 - Repo ThinkersJournal/secretant. Cluster PM pm-ants; [READY] to pm-assist cc pm-ants. Gate allocates versions: push none.
-- main 2f9ea8f (0.2.27). crates.io has 0.2.18 (the PM publishes; tag v0.2.18). Landed 2026-12-17/18: #63 to #66 (mutation tests for deliver, maintain, store, cloudflare), #67 (atomic replace on save; CI now tests secretant-mcp; every earlier mutation run repeated at `--jobs 1`), #68 (refusals carry a fixed hint; status words in crates/secretant-mcp/README.md; mcp survivors tested; hello tests and the no-hello binary in CI).
-- Mutation record `docs/MUTATION-RECORD.md`: deliver, maintain, store (Windows and Linux), cloudflare, secretant-mcp done at `--jobs 1`. Only the CLI (`src/main.rs`) is left.
+- main c1c97c4 (0.2.28). crates.io has 0.2.18 (the PM publishes; tag v0.2.18). Landed 2026-12-17/18: #63 to #66 (mutation tests for deliver, maintain, store, cloudflare), #67 (atomic replace on save; CI now tests secretant-mcp; every earlier mutation run repeated at `--jobs 1`), #68 (refusals carry a fixed hint; status words in crates/secretant-mcp/README.md; mcp survivors tested; hello tests and the no-hello binary in CI).
+- Mutation record `docs/MUTATION-RECORD.md`: deliver, maintain, store (Windows and Linux), cloudflare, secretant-mcp done at `--jobs 1`. The CLI (`src/main.rs`) is done in this PR (d33): 31 of 88 missed, all tested or moved into tested functions.
 - Worktree secretant-wt-lane holds untracked .releaseant/ and supertool, so it is not removed (ask before removing). Remote branch lane/secretant (old, fcbd0a5) is audited safe-to-delete; the classifier denied the delete: needs the user, do not delete it yourself.
 - Public-wording rule (PM): a flaw stays in a private note until its fix ships; PR text is neutral from the first push.
 
 ## WAIT
-- PM quiet window 2026-12-18 12:30Z to 15:30Z (PM FIX tpyc34-12xo-g1): start no cargo or rustc until 15:30Z. I stopped my CLI mutation run at 65 of 88 mutants; nothing from it was recorded.
+- After the 00:23Z 12-19 publish of secretant 0.2.28 (or whatever the gate sends): read https://docs.rs/crate/secretant/latest/status.json; if doc_status is false add the neutral README line "API docs are not on docs.rs yet for this version; see the repository" until it passes (PM rule). Then the registry README trial (fresh-eyes rerun with a registry dependency).
+- Local nightly-2026-12-18 doc: root crate fine (--all-features, rc=0); secretant-mcp with `audit` fails on opendal-core 0.60.0 (E0477), publish=false so no docs.rs build. Reported to pm-ants.
 
 ## Next, in order
-1. After 15:30Z: CLI mutation run, tree clean at origin/main: `python C:/Projects/tools/build-slot.py -- cargo mutants -p secretant --features cloudflare --no-shuffle --jobs 1 --timeout 600 --file src/main.rs --output C:/Projects/mut-j1-cli -- --locked --bin secretant --test cli --test place_cloudflare` (88 mutants, about 2 h). Table and survivors into `docs/MUTATION-RECORD.md` (move "Not yet run" out), tests for what is testable, a code-path reason for the rest. Never use `--jobs 2` or a shared `CARGO_TARGET_DIR` across jobs: it gave a wrong result on Linux.
+1. d33 PR (CLI mutation tests, auditant 0.4.8, clippy for secretant-mcp in CI): merge it, then remove worktree and branch.
 2. Row 9 remainder: measure the keystore and systemd-creds mutants where the key store answers (os-store-probe.yml runs those tests with SECRETANT_OS_WRAP_REQUIRED=1); on a plain Linux box those tests skip, so the mutants are not measured there.
 3. pm-ants queue: fresh-eyes rerun when the PM publishes again; `run_with_secret` slice: send pm-ants `docs/DESIGN-RUN-WITH-SECRET.md` and the exact API and wait for their read before building.
 4. Issues sweep weekly (`tools/issue-disposition.sh`); upstream rows with named blockers stay as they are.

@@ -272,16 +272,100 @@ fn env_passphrase() -> Result<SecretValue, Fail> {
 }
 
 fn default_store() -> Option<PathBuf> {
-    if let Some(p) = std::env::var_os("SECRETANT_STORE") {
+    default_store_from(|k| std::env::var_os(k))
+}
+
+/// The per-user store path, from a way to read environment variables (a test passes its own).
+fn default_store_from(env: impl Fn(&str) -> Option<std::ffi::OsString>) -> Option<PathBuf> {
+    if let Some(p) = env("SECRETANT_STORE") {
         return Some(PathBuf::from(p));
     }
     #[cfg(windows)]
-    let base = std::env::var_os("APPDATA").map(PathBuf::from);
+    let base = env("APPDATA").map(PathBuf::from);
     #[cfg(not(windows))]
-    let base = std::env::var_os("XDG_CONFIG_HOME")
+    let base = env("XDG_CONFIG_HOME")
         .map(PathBuf::from)
-        .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".config")));
+        .or_else(|| env("HOME").map(|h| PathBuf::from(h).join(".config")));
     base.map(|b| b.join("secretant").join("store.json"))
+}
+
+fn level_tag(l: Level) -> &'static str {
+    match l {
+        Level::Info => "ok  ",
+        Level::Warn => "warn",
+        Level::Fail => "FAIL",
+        _ => "????",
+    }
+}
+
+/// A name `run` may put in a child's environment.
+fn valid_env_name(name: &str) -> bool {
+    !name.is_empty()
+        && !name.starts_with(|c: char| c.is_ascii_digit())
+        && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
+}
+
+/// A verify run exits 1 when any placement is in any state but in sync: `bad` so far, then one more.
+fn still_bad(bad: bool, st: State) -> bool {
+    bad || st != State::InSync
+}
+
+fn plan_word(a: Action) -> &'static str {
+    match a {
+        Action::Create => "create",
+        Action::Update => "update",
+        Action::Unchanged => "unchanged",
+        Action::Blocked => "blocked",
+        _ => "unknown",
+    }
+}
+
+fn verify_word(st: State) -> &'static str {
+    match st {
+        State::InSync => "in-sync",
+        State::Stale => "stale",
+        State::Drifted => "drifted",
+        State::Missing => "missing",
+        State::LoosePerms => "loose-permissions",
+        State::Unreadable => "unreadable",
+        _ => "unknown",
+    }
+}
+
+#[cfg(feature = "cloudflare")]
+fn cf_plan_word(a: Action) -> &'static str {
+    match a {
+        Action::Create => "create",
+        Action::Update => "update",
+        Action::Unchanged => "unchanged",
+        _ => "unknown",
+    }
+}
+
+#[cfg(feature = "cloudflare")]
+fn cf_verify_word(st: State) -> &'static str {
+    match st {
+        State::InSync => "set",
+        State::Stale => "stale",
+        State::Missing => "unset",
+        _ => "unknown",
+    }
+}
+
+#[cfg(feature = "cloudflare")]
+fn cf_fail(e: CloudflareError) -> Fail {
+    match e {
+        CloudflareError::Store(s) => Fail::Store(s),
+        CloudflareError::Denied => Fail::Text("Cloudflare refused the token"),
+        CloudflareError::NotFound => Fail::Text("Cloudflare has no such account or Worker"),
+        CloudflareError::RateLimited => Fail::Text("Cloudflare rate-limited the request"),
+        CloudflareError::Unreachable => Fail::Text("Cloudflare could not be reached"),
+        CloudflareError::TimedOut => Fail::Text("the request to Cloudflare timed out"),
+        CloudflareError::Rejected => Fail::Text("Cloudflare answered with an error"),
+        CloudflareError::Unsupported => Fail::Text("a name or value cannot be sent to a Worker"),
+        CloudflareError::Ledger => Fail::Text("the delivery ledger could not be written"),
+        _ => Fail::Text("Cloudflare delivery failed"),
+    }
 }
 
 fn ask_fail(e: AskError) -> Fail {
@@ -430,6 +514,9 @@ fn go(cli: Cli, ask: &mut dyn Ask) -> Result<ExitCode, Fail> {
             } else {
                 input.rest()?
             };
+            if value.is_empty() {
+                return Err(Fail::Text("the value is empty; nothing was stored"));
+            }
             let v = s.put(&name, value, BTreeMap::new())?;
             println!("version {v}");
             Ok(ExitCode::SUCCESS)
@@ -487,12 +574,7 @@ fn go(cli: Cli, ask: &mut dyn Ask) -> Result<ExitCode, Fail> {
             };
             let mut worst = Level::Info;
             for f in &findings {
-                let tag = match f.level {
-                    Level::Info => "ok  ",
-                    Level::Warn => "warn",
-                    Level::Fail => "FAIL",
-                    _ => "????",
-                };
+                let tag = level_tag(f.level);
                 println!("{tag} {}", f.hint);
                 worst = worst.max(f.level);
             }
@@ -564,10 +646,7 @@ fn go(cli: Cli, ask: &mut dyn Ask) -> Result<ExitCode, Fail> {
             child.args(program_args);
             child.env_remove("SECRETANT_PASSPHRASE");
             for name in list.split(',') {
-                let ok_name = !name.is_empty()
-                    && !name.starts_with(|c: char| c.is_ascii_digit())
-                    && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_');
-                if !ok_name {
+                if !valid_env_name(name) {
                     return Err(Fail::Text(
                         "a name given to run must be a valid environment variable name",
                     ));
@@ -596,33 +675,13 @@ fn go(cli: Cli, ask: &mut dyn Ask) -> Result<ExitCode, Fail> {
             let mut ledger_name = std::ffi::OsString::from(&manifest);
             ledger_name.push(".ledger.json");
             let mut ledger = Ledger::open(PathBuf::from(ledger_name)).map_err(deliver_fail)?;
-            let cf_fail = |e: CloudflareError| match e {
-                CloudflareError::Store(s) => Fail::Store(s),
-                CloudflareError::Denied => Fail::Text("Cloudflare refused the token"),
-                CloudflareError::NotFound => Fail::Text("Cloudflare has no such account or Worker"),
-                CloudflareError::RateLimited => Fail::Text("Cloudflare rate-limited the request"),
-                CloudflareError::Unreachable => Fail::Text("Cloudflare could not be reached"),
-                CloudflareError::TimedOut => Fail::Text("the request to Cloudflare timed out"),
-                CloudflareError::Rejected => Fail::Text("Cloudflare answered with an error"),
-                CloudflareError::Unsupported => {
-                    Fail::Text("a name or value cannot be sent to a Worker")
-                }
-                CloudflareError::Ledger => Fail::Text("the delivery ledger could not be written"),
-                _ => Fail::Text("Cloudflare delivery failed"),
-            };
             let mut bad = false;
             match mode {
                 Mode::Plan => {
                     for (i, a) in secretant::cf::plan(&s, &ledger, &worker, &token, &mappings)
                         .map_err(cf_fail)?
                     {
-                        let word = match a {
-                            Action::Create => "create",
-                            Action::Update => "update",
-                            Action::Unchanged => "unchanged",
-                            _ => "unknown",
-                        };
-                        println!("{} {word}", mappings[i].0);
+                        println!("{} {}", mappings[i].0, cf_plan_word(a));
                     }
                 }
                 Mode::Apply => {
@@ -634,14 +693,8 @@ fn go(cli: Cli, ask: &mut dyn Ask) -> Result<ExitCode, Fail> {
                     for (i, st) in secretant::cf::verify(&s, &ledger, &worker, &token, &mappings)
                         .map_err(cf_fail)?
                     {
-                        let word = match st {
-                            State::InSync => "set",
-                            State::Stale => "stale",
-                            State::Missing => "unset",
-                            _ => "unknown",
-                        };
-                        bad |= st != State::InSync;
-                        println!("{} {word}", mappings[i].0);
+                        bad = still_bad(bad, st);
+                        println!("{} {}", mappings[i].0, cf_verify_word(st));
                     }
                 }
             }
@@ -661,13 +714,7 @@ fn go(cli: Cli, ask: &mut dyn Ask) -> Result<ExitCode, Fail> {
             match mode {
                 Mode::Plan => {
                     for (i, a) in secretant::plan(&s, &ledger, &placements) {
-                        let word = match a {
-                            Action::Create => "create",
-                            Action::Update => "update",
-                            Action::Unchanged => "unchanged",
-                            Action::Blocked => "blocked",
-                            _ => "unknown",
-                        };
+                        let word = plan_word(a);
                         if a == Action::Blocked {
                             bad = true;
                             println!(
@@ -697,17 +744,8 @@ fn go(cli: Cli, ask: &mut dyn Ask) -> Result<ExitCode, Fail> {
                 }
                 Mode::Verify => {
                     for (i, st) in secretant::verify(&s, &ledger, &placements) {
-                        let word = match st {
-                            State::InSync => "in-sync",
-                            State::Stale => "stale",
-                            State::Drifted => "drifted",
-                            State::Missing => "missing",
-                            State::LoosePerms => "loose-permissions",
-                            State::Unreadable => "unreadable",
-                            _ => "unknown",
-                        };
-                        bad |= st != State::InSync;
-                        println!("{} {word}", placements[i].name);
+                        bad = still_bad(bad, st);
+                        println!("{} {}", placements[i].name, verify_word(st));
                     }
                 }
             }
@@ -890,6 +928,169 @@ fn read_cf_manifest(path: &str) -> Result<CfPlan, Fail> {
         m.token,
         m.secrets.into_iter().map(|e| (e.name, e.var)).collect(),
     ))
+}
+
+#[cfg(test)]
+mod word_tests {
+    use super::*;
+    use std::ffi::OsString;
+
+    fn said(f: Fail) -> String {
+        match f {
+            Fail::Text(t) => t.to_string(),
+            Fail::Store(_) => "STORE".to_string(),
+            Fail::Detail(d) => d,
+            Fail::Usage => "USAGE".to_string(),
+        }
+    }
+
+    #[test]
+    fn the_default_store_follows_the_environment_in_order() {
+        let none = |_: &str| None;
+        assert_eq!(default_store_from(none), None);
+        let explicit = |k: &str| (k == "SECRETANT_STORE").then(|| OsString::from("x/own.json"));
+        assert_eq!(
+            default_store_from(explicit),
+            Some(PathBuf::from("x/own.json"))
+        );
+        #[cfg(windows)]
+        let home = |k: &str| (k == "APPDATA").then(|| OsString::from("base"));
+        #[cfg(not(windows))]
+        let home = |k: &str| (k == "XDG_CONFIG_HOME").then(|| OsString::from("base"));
+        assert_eq!(
+            default_store_from(home),
+            Some(PathBuf::from("base").join("secretant").join("store.json"))
+        );
+        // The explicit variable wins over the per-user one.
+        let both = |k: &str| match k {
+            "SECRETANT_STORE" => Some(OsString::from("own.json")),
+            _ => Some(OsString::from("base")),
+        };
+        assert_eq!(default_store_from(both), Some(PathBuf::from("own.json")));
+        #[cfg(not(windows))]
+        {
+            let h = |k: &str| (k == "HOME").then(|| OsString::from("/home/u"));
+            assert_eq!(
+                default_store_from(h),
+                Some(PathBuf::from("/home/u/.config/secretant/store.json"))
+            );
+        }
+    }
+
+    #[test]
+    fn each_doctor_level_has_its_own_tag() {
+        assert_eq!(level_tag(Level::Info), "ok  ");
+        assert_eq!(level_tag(Level::Warn), "warn");
+        assert_eq!(level_tag(Level::Fail), "FAIL");
+    }
+
+    #[test]
+    fn run_accepts_only_environment_variable_names() {
+        for good in ["A", "_x", "DB_PASSWORD", "a1"] {
+            assert!(valid_env_name(good), "{good}");
+        }
+        for bad in ["", "1A", "A-B", "A B", "A=B", "a.b"] {
+            assert!(!valid_env_name(bad), "{bad:?}");
+        }
+    }
+
+    #[test]
+    fn only_in_sync_is_not_a_failure() {
+        assert!(!still_bad(false, State::InSync));
+        assert!(
+            still_bad(true, State::InSync),
+            "one failure stays a failure"
+        );
+        for st in [
+            State::Stale,
+            State::Drifted,
+            State::Missing,
+            State::LoosePerms,
+            State::Unreadable,
+        ] {
+            assert!(still_bad(false, st));
+            assert!(still_bad(true, st));
+        }
+    }
+
+    #[test]
+    fn every_deliver_plan_and_verify_word_is_its_own() {
+        assert_eq!(plan_word(Action::Create), "create");
+        assert_eq!(plan_word(Action::Update), "update");
+        assert_eq!(plan_word(Action::Unchanged), "unchanged");
+        assert_eq!(plan_word(Action::Blocked), "blocked");
+        assert_eq!(verify_word(State::InSync), "in-sync");
+        assert_eq!(verify_word(State::Stale), "stale");
+        assert_eq!(verify_word(State::Drifted), "drifted");
+        assert_eq!(verify_word(State::Missing), "missing");
+        assert_eq!(verify_word(State::LoosePerms), "loose-permissions");
+        assert_eq!(verify_word(State::Unreadable), "unreadable");
+    }
+
+    #[test]
+    fn each_delivery_error_has_its_own_sentence() {
+        assert_eq!(
+            said(deliver_fail(DeliverError::Store(StoreError::NotFound))),
+            "STORE"
+        );
+        assert_eq!(
+            said(deliver_fail(DeliverError::Io)),
+            "a target could not be read or written"
+        );
+        assert_eq!(
+            said(deliver_fail(DeliverError::Unsupported)),
+            "the value does not fit that kind of target"
+        );
+    }
+
+    #[cfg(feature = "cloudflare")]
+    #[test]
+    fn every_cloudflare_word_and_error_is_its_own() {
+        assert_eq!(cf_plan_word(Action::Create), "create");
+        assert_eq!(cf_plan_word(Action::Update), "update");
+        assert_eq!(cf_plan_word(Action::Unchanged), "unchanged");
+        assert_eq!(cf_verify_word(State::InSync), "set");
+        assert_eq!(cf_verify_word(State::Stale), "stale");
+        assert_eq!(cf_verify_word(State::Missing), "unset");
+        let all = [
+            (CloudflareError::Denied, "Cloudflare refused the token"),
+            (
+                CloudflareError::NotFound,
+                "Cloudflare has no such account or Worker",
+            ),
+            (
+                CloudflareError::RateLimited,
+                "Cloudflare rate-limited the request",
+            ),
+            (
+                CloudflareError::Unreachable,
+                "Cloudflare could not be reached",
+            ),
+            (
+                CloudflareError::TimedOut,
+                "the request to Cloudflare timed out",
+            ),
+            (
+                CloudflareError::Rejected,
+                "Cloudflare answered with an error",
+            ),
+            (
+                CloudflareError::Unsupported,
+                "a name or value cannot be sent to a Worker",
+            ),
+            (
+                CloudflareError::Ledger,
+                "the delivery ledger could not be written",
+            ),
+        ];
+        for (e, s) in all {
+            assert_eq!(said(cf_fail(e)), s);
+        }
+        assert_eq!(
+            said(cf_fail(CloudflareError::Store(StoreError::NotFound))),
+            "STORE"
+        );
+    }
 }
 
 #[cfg(test)]

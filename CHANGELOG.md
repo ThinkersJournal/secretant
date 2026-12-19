@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.3.0] — tests for what cargo-mutants missed in the command line; updated auditant to 0.4.8; put and rotate refuse an empty value
+
+**Breaking:** `secretant put` and `secretant rotate` refuse an empty value (exit 1); the library API is unchanged.
+
+The `secretant` binary's words and messages now come from small functions with unit tests (the store path rules, the doctor tags, the names `run` accepts, every plan and verify word, every delivery and Cloudflare error sentence), where a `--jobs 1` run of cargo-mutants had found 31 of 88 changes to `src/main.rs` unnoticed. The results of both runs are in `docs/MUTATION-RECORD.md`. `secretant-mcp` (feature `audit`) uses auditant 0.4.8, and CI now runs clippy over `secretant-mcp` and its tests.
+
+`secretant put` and `secretant rotate` now refuse an empty value (nothing on standard input, or only a line break): they print `secretant: the value is empty; nothing was stored` and exit 1, and the store is not changed. A script that stored an empty secret on purpose now fails at that step; the command line has no way to store an empty value (the library's `put` still accepts one). The README now says what every `deliver` word and exit status means, names the ledger file, gives the Git Bash forms of `run` (`cmd //c`, `MSYS_NO_PATHCONV=1`) and points services to `docs/SERVICE-GUIDE.md`. UPGRADING has the entry.
+
 ## [0.2.28] — a guide for long-running services; the notes for 0.2.26 say "atomic replace on save"
 
 `docs/SERVICE-GUIDE.md`: how a service reads (`SecretReader`, fresh on every call, unlock with the OS wrap), writes (open, change, drop; retry `StoreError::Changed` with a bound; no lock between writers) and places a secret in a file, each point checked against `src/read.rs` and `src/store.rs`. The 0.2.26 notes now describe the save change as an atomic replace on save and no more; the 0.2.27 notes lose a sentence that described a message by what it lacked. ROADMAP status and "Who is waiting" brought to the present (rows 1 to 11 done, 12 to 14 follow-ups); HANDOFF rewritten.

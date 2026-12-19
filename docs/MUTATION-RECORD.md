@@ -125,6 +125,29 @@ Round 1 survivors and what now catches each:
 
 Round 4: the binary's `approver` for a build without `hello` (`bin/secretant-mcp.rs:44`) is caught by `a_build_without_hello_denies_every_delivery`. The one survivor in that run, the `hello` arm at `:40`, is code that build does not compile (cargo-mutants lists it regardless); it was caught in round 2, which compiles `hello`.
 
-## Not yet run
+## The command line, `src/main.rs` (2026-12-18, Windows, `--features cloudflare`, `--jobs 1`)
 
-The command line (`src/main.rs`). Each is a separate run of the command above; add its table here when it finishes.
+`cargo mutants -p secretant --features cloudflare --no-shuffle --jobs 1 --timeout 600 --file src/main.rs -- --locked --bin secretant --test cli --test place_cloudflare`, run through the build slot (its shared target directory), from a tree with no uncommitted tracked changes.
+
+| Run | Tree | Mutants | Caught | Missed | Unviable |
+|---|---|---|---|---|---|
+| 1, whole file | main 2f9ea8f | 88 | 45 | 31 | 12 |
+| 2, only the functions the fix changed or added (`--re`) | the fix, first form | 47 | 45 | 2 | 0 |
+| 3, `out_of_sync` and `go` | after run 2's two survivors | 9 | 8 | 1 | 0 |
+| 4, `still_bad` and `go` | the tree of this change | 8 | 8 | 0 | 0 |
+| 5, `go` after the empty-value guard on `put` and `rotate` was added | head ec15ab0 plus the fragment | 6 | 6 | 0 | 0 |
+
+Run 5 caught: `go` `How::Passphrase`, `How::Env`, `How::Prompt` arms (`main.rs:483-485`), `==` to `!=` at `:581` and `:718`, and `delete !` at `:649`. cargo-mutants makes no mutant of the empty-value guard itself (`if value.is_empty() { return Err(..) }` has no operator or match arm to change), so it was measured by hand: with the condition made `false && value.is_empty()`, `an_empty_value_is_refused_by_put_and_rotate_and_changes_nothing` fails (`tests/cli.rs:94`); with the guard restored it passes.
+
+Runs 2 to 4 re-measure only the functions that changed; the rest of the file is unchanged since run 1 and was not rerun.
+
+Run 1 survivors (31), by cause:
+
+- `default_store` (2): no test set the environment. Now `default_store_from` takes its environment as an argument and `the_default_store_follows_the_environment_in_order` checks the order (explicit variable, then the per-user one) on each platform.
+- `Level::Info` arm of the doctor tag (1): `level_tag` and `each_doctor_level_has_its_own_tag`.
+- the name check of `run` (2, `&&` to `||`): `valid_env_name` and `run_accepts_only_environment_variable_names` (empty, leading digit, `-`, space, `=`, `.`).
+- the Cloudflare error arms (10, one per `CloudflareError` variant), the Cloudflare plan words (3) and verify words (3), and the deliver verify words `Stale`, `Missing`, `LoosePerms`, `Unreadable` (4) and the deliver plan words `Update`, `Unchanged` (2): the `cloudflare` command cannot reach a fake API from a test (its base URL is not settable from the command line, on purpose), and no test drove those states. The sentences now come from `cf_fail`, `cf_plan_word`, `cf_verify_word`, `plan_word`, `verify_word`, each with a unit test that names every variant's exact sentence.
+- `deliver_fail` arms `Store`, `Io`, `Unsupported` (3): unit test `each_delivery_error_has_its_own_sentence`.
+- the Cloudflare verify exit status (`|=` to `&=`, `!=` to `==`; 2): `still_bad` and `only_in_sync_is_not_a_failure`. Runs 2 and 3 found that the first two forms of that fix left one survivor each; run 4 has none.
+
+**Survivors left: none** in the functions measured by run 4. The command's own `cloudflare` flow (reading the manifest, calling the API, printing) still has no end-to-end test from the command line; only the library is tested against a fake API (`tests/place_cloudflare.rs`).

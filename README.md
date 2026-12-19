@@ -90,6 +90,8 @@ assert_eq!(FileStore::open(&path, &pass)?.list().len(), 2);
 Notes for a first run:
 - `secretant init` asks on the terminal; from a script or an agent (no terminal) give the passphrase with `--passphrase-env NAME` (or `--passphrase-stdin`), for example `secretant --passphrase-env init`. On success `init` prints nothing. After the first change (a `put`, say) a file `store.json.prev` appears next to the store file: the previous generation of the same encrypted store, as safe to keep as the store itself. Giving a value as a command-line argument (`put NAME value`) is refused with "wrong usage" on purpose: a value must come from standard input or the terminal, so it never lands in a shell history or process list.
 - The store file is `--store PATH`, else the environment variable `SECRETANT_STORE`, else `%APPDATA%\secretant\store.json` on Windows and `$XDG_CONFIG_HOME/secretant/store.json` (`~/.config/secretant/store.json`) elsewhere.
+- `put` and `rotate` refuse an empty value (nothing on standard input, or only a line break) with "the value is empty; nothing was stored" and exit 1, so a failed command in front of the pipe cannot overwrite a secret with nothing. The command line has no way to store an empty value; the library does not refuse one.
+- In Git Bash on Windows, a program name or argument after `--` that starts with `/` is rewritten as a path: `secretant run API_TOKEN -- cmd /c "echo %API_TOKEN%"` opens an interactive `cmd` instead. Write `cmd //c ...`, or set `MSYS_NO_PATHCONV=1` for the command (both ran as shown in Git Bash; `sh -c 'echo $API_TOKEN'` needs neither).
 - In the library, `FileStore::create` needs the target file to be absent, every `put` is written to disk before it returns, and `SecretReader::get(..)?.expose()` gives the value as bytes (`&[u8]`).
 - Delivery reads a JSON manifest. Each placement writes the whole value to a file, or one `VAR=value` line to an env file:
 
@@ -101,6 +103,10 @@ Notes for a first run:
 ```
 
   Use native paths for your system (on Windows `C:/Users/you/app/token`, not a Git Bash `/c/...` path), and make sure each target's parent directory exists. `secretant deliver plan manifest.json` shows what would happen, `apply` does it, `verify` compares; none prints a value.
+
+  What each says, one line per placement: `plan` prints `create`, `update`, `unchanged` or `blocked` (the parent directory is missing); `apply` prints `placed version N` or `failed` with the cause; `verify` prints `in-sync`, `stale` (a newer version exists), `drifted` (it holds a value no version placed, as after a hand edit), `missing`, `loose-permissions` (right value, readable by other users) or `unreadable`. The exit status is 0 when everything is fine, 1 when any placement is blocked, failed or not in sync, and 2 for a wrong command line. `deliver` keeps its ledger in `manifest.json.ledger.json` beside the manifest: names, targets and versions, never a value; it is where `verify` gets its baseline.
+
+  A program that stays running and reads secrets itself should read `docs/SERVICE-GUIDE.md` in the repository: how `SecretReader` sees later writes, the ways to unlock it without a person, and which error means what.
 
 `secretant --help` lists every command: `init put rotate get list run backup restore-test restore doctor export import deliver cloudflare`.
 
