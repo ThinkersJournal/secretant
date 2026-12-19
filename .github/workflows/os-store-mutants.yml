@@ -1,0 +1,96 @@
+name: OS key wrap mutants
+
+# ROADMAP row 9: cargo-mutants on the OS key wrap code (`os::keystore`, `os::systemd_creds`, and
+# the `try_wrap` / `push_os_wrap` paths in src/store.rs) on runners where the key store answers.
+# On a plain machine those tests skip, so their mutants are "not measured" (docs/MUTATION-RECORD.md);
+# here SECRETANT_OS_WRAP_REQUIRED and SECRETANT_SYSTEMD_CREDS_REQUIRED make a missing store fail
+# the test, so a mutant that survives is a real survivor. Run by hand (workflow_dispatch) or when
+# this file changes; not a required check. `--jobs 1`, as in the record.
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - ".github/workflows/os-store-mutants.yml"
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  SECRETANT_OS_WRAP_REQUIRED: "1"
+  SECRETANT_SYSTEMD_CREDS_REQUIRED: "1"
+  # What the wrap code is: the three modules' functions and the two callers.
+  MUTANT_FILTER: 'os::keystore|os::systemd_creds|try_wrap|push_os_wrap|add_os_wrap'
+
+jobs:
+  linux-secret-service:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@686976e191b89faba57d3206551f0f330d8cb249 # stable
+        with:
+          toolchain: stable
+
+      - name: Install gnome-keyring, libdbus and cargo-mutants
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq gnome-keyring libsecret-tools dbus-x11 libdbus-1-dev pkg-config
+          cargo install cargo-mutants --locked --version 27.1.0
+
+      - name: Mutants under dbus-run-session (Secret Service and systemd-creds)
+        run: |
+          cat > "$RUNNER_TEMP/mut.sh" <<'EOS'
+          set -uo pipefail
+          eval "$(printf 'probe\n' | gnome-keyring-daemon --unlock --components=secrets)"
+          printf 'probe-value' | secret-tool store --label=probe app secretant-probe
+          test "$(secret-tool lookup app secretant-probe)" = "probe-value"
+          systemd-creds --version | head -1
+          cargo mutants --features os-keystore --file src/store.rs --re "$MUTANT_FILTER" \
+            --no-shuffle --jobs 1 --timeout 600 --output "$RUNNER_TEMP/out" \
+            -- --locked --lib --test installer
+          rc=$?
+          echo "cargo-mutants exit status $rc (0 all caught, 2 some missed, anything else: not a result)"
+          for f in caught missed timeout unviable; do echo "== $f"; cat "$RUNNER_TEMP/out/mutants.out/$f.txt" 2>/dev/null; done
+          test "$rc" = 0 -o "$rc" = 2
+          EOS
+          dbus-run-session -- bash "$RUNNER_TEMP/mut.sh"
+
+  macos-keychain:
+    runs-on: macos-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@686976e191b89faba57d3206551f0f330d8cb249 # stable
+        with:
+          toolchain: stable
+
+      - name: Install cargo-mutants
+        run: cargo install cargo-mutants --locked --version 27.1.0
+
+      - name: Temporary default keychain, round trip with the OS tool
+        run: |
+          set -euo pipefail
+          kc="$RUNNER_TEMP/probe.keychain-db"
+          security create-keychain -p probe "$kc"
+          security set-keychain-settings -t 3600 "$kc"
+          security unlock-keychain -p probe "$kc"
+          security default-keychain -s "$kc"
+          security add-generic-password -a probe -s secretant-probe -w "probe-value" "$kc"
+          test "$(security find-generic-password -a probe -s secretant-probe -w "$kc")" = "probe-value"
+
+      - name: Mutants on the Keychain wrap
+        run: |
+          set -uo pipefail
+          cargo mutants --features os-keystore --file src/store.rs --re "$MUTANT_FILTER" \
+            --no-shuffle --jobs 1 --timeout 600 --output "$RUNNER_TEMP/out" \
+            -- --locked --lib --test installer
+          rc=$?
+          echo "cargo-mutants exit status $rc (0 all caught, 2 some missed, anything else: not a result)"
+          for f in caught missed timeout unviable; do echo "== $f"; cat "$RUNNER_TEMP/out/mutants.out/$f.txt" 2>/dev/null; done
+          test "$rc" = 0 -o "$rc" = 2
