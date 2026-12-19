@@ -102,6 +102,10 @@ Notes for a first run:
 
   Use native paths for your system (on Windows `C:/Users/you/app/token`, not a Git Bash `/c/...` path), and make sure each target's parent directory exists. `secretant deliver plan manifest.json` shows what would happen, `apply` does it, `verify` compares; none prints a value.
 
+  What each says, one line per placement: `plan` prints `create`, `update`, `unchanged` or `blocked` (the parent directory is missing); `apply` prints `placed version N` or `failed` with the cause; `verify` prints `in-sync`, `stale` (a newer version exists), `drifted` (it holds a value no version placed, as after a hand edit), `missing`, `loose-permissions` (right value, readable by other users) or `unreadable`. The exit status is 0 when everything is fine, 1 when any placement is blocked, failed or not in sync, and 2 for a wrong command line. `deliver` keeps its ledger in `manifest.json.ledger.json` beside the manifest: names, targets and versions, never a value; it is where `verify` gets its baseline.
+
+  A program that stays running and reads secrets itself should read `docs/SERVICE-GUIDE.md` in the repository: how `SecretReader` sees later writes, the ways to unlock it without a person, and which error means what.
+
 `secretant --help` lists every command: `init put rotate get list run backup restore-test restore doctor export import deliver cloudflare`.
 
 ## What is in it
