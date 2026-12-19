@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.3.2] — README: Git Bash note by the run example, the manifest order of deliver lines, where the service guide is
+
+From a registry trial of 0.3.0 (`docs/FRESH-EYES-TRIAL.md`): the Git Bash `cmd //c` note sits under the first `run` example; `deliver` lines are said to be in manifest order; `docs/SERVICE-GUIDE.md` is said to be in the crate package; the `init` line shows the scripted form; the `secretant-mcp` README link is absolute.
+
 ## [0.3.1] — CI measures the OS key wrap mutants on runners where the key store answers
 
 A new workflow, `os-store-mutants.yml` (manual, and when the file itself changes; not a required check), runs cargo-mutants at `--jobs 1` over the macOS Keychain, Linux Secret Service and systemd-creds wrap code, with the key store required rather than skipped, so a survivor there is a real survivor. HANDOFF refreshed for 0.3.0.
