@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.3.5] — dependency update
+
+Takes configurant 0.15.0. SecretAnt reads configuration only through `Loader` and `Schema` in `tests/own_schema.rs`, so no call site changed; `cargo check --all-targets` and the `own_schema` tests pass.
+
 ## [0.3.4] — Added
 
 Updated configurant, serde_json and rmcp to their latest versions. The `secretant cloudflare` command can now be tested end to end against a fake API on this machine through a test-only feature, `test-base-url`: it is off by default, is not part of any install line, and accepts only an `http` address on localhost, so the API token cannot be sent anywhere else. New tests for the redacted debug text of the read handles and for the prompt's refusal without a terminal; mutation record extended to `read`, `value`, `prompt` and the installer files.
