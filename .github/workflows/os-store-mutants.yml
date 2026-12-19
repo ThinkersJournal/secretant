@@ -87,8 +87,9 @@ jobs:
       - name: Mutants on the Keychain wrap
         run: |
           set -uo pipefail
+          # systemd-creds is Linux only: its code is not compiled here, so its mutants say nothing.
           cargo mutants --features os-keystore --file src/store.rs --re "$MUTANT_FILTER" \
-            --no-shuffle --jobs 1 --timeout 600 --output "$RUNNER_TEMP/out" \
+            --exclude-re 'systemd' --no-shuffle --jobs 1 --timeout 600 --output "$RUNNER_TEMP/out" \
             -- --locked --lib --test installer
           rc=$?
           echo "cargo-mutants exit status $rc (0 all caught, 2 some missed, anything else: not a result)"
