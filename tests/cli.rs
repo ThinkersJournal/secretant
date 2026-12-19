@@ -886,3 +886,48 @@ fn a_git_bash_style_path_is_named_as_the_problem_on_windows() {
         "the path is not echoed: {err}"
     );
 }
+
+#[test]
+fn deliver_verify_reports_loose_permissions_and_apply_repairs_them() {
+    let r = Run::new();
+    assert!(r.cmd(&["init"], "").status.success());
+    assert!(r.cmd(&["put", NAME], VALUE).status.success());
+    let dir = r._dir.path().to_path_buf();
+    let out_file = dir.join("loose.secret");
+    let manifest = dir.join("m.json");
+    let body = serde_json::json!({"placements": [{"name": NAME, "file": out_file}]});
+    std::fs::write(&manifest, body.to_string()).unwrap();
+    let m = manifest.to_str().unwrap();
+    assert!(r.cmd(&["deliver", "apply", m], "").status.success());
+
+    // loosen the file by hand: group and others may read it
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(&out_file, std::fs::Permissions::from_mode(0o644)).unwrap();
+    }
+    #[cfg(windows)]
+    {
+        let ok = Command::new("icacls")
+            .arg(&out_file)
+            .args(["/grant", "*S-1-1-0:R"])
+            .output()
+            .unwrap()
+            .status
+            .success();
+        assert!(ok, "icacls could not loosen the file");
+    }
+
+    let loose = r.cmd(&["deliver", "verify", m], "");
+    assert_eq!(loose.status.code(), Some(1));
+    assert_eq!(
+        text(&loose.stdout).lines().collect::<Vec<_>>(),
+        [format!("{NAME} loose-permissions: {}", out_file.display()).as_str()]
+    );
+    no_canary(&loose);
+
+    assert!(r.cmd(&["deliver", "apply", m], "").status.success());
+    let ok = r.cmd(&["deliver", "verify", m], "");
+    assert!(ok.status.success(), "{}", text(&ok.stdout));
+    assert!(text(&ok.stdout).contains(&format!("{NAME} in-sync:")));
+}
