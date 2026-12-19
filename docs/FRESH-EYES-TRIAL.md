@@ -45,4 +45,4 @@
 
 **Fixed in the README by the PR that records this repeat:** what each `deliver` word and the exit statuses 0, 1 and 2 mean; the ledger file beside the manifest holds no values; a pointer to `docs/SERVICE-GUIDE.md` (new, answers the three service gaps).
 
-**Not fixed:** whether an empty value is allowed by `put` (not checked); an example of `run` that works under Git Bash.
+**Fixed afterwards in the same PR:** `put` and `rotate` refuse an empty value (test `an_empty_value_is_refused_by_put_and_rotate_and_changes_nothing`; the trial saw that 0.2.28 stored a zero-byte entry from empty input); the README says so, and gives the Git Bash forms of `run` (`cmd //c`, `MSYS_NO_PATHCONV=1`), each run in Git Bash by the lane.

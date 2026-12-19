@@ -514,6 +514,9 @@ fn go(cli: Cli, ask: &mut dyn Ask) -> Result<ExitCode, Fail> {
             } else {
                 input.rest()?
             };
+            if value.is_empty() {
+                return Err(Fail::Text("the value is empty; nothing was stored"));
+            }
             let v = s.put(&name, value, BTreeMap::new())?;
             println!("version {v}");
             Ok(ExitCode::SUCCESS)

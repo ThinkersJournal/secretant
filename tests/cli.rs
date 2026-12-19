@@ -85,6 +85,31 @@ fn put_list_get_rotate() {
 }
 
 #[test]
+fn an_empty_value_is_refused_by_put_and_rotate_and_changes_nothing() {
+    let r = Run::new();
+    assert!(r.cmd(&["init"], "").status.success());
+    // Nothing on standard input (a failed command upstream of the pipe), and a bare newline.
+    for stdin in ["", "\n", "\r\n"] {
+        let o = r.cmd(&["put", NAME], stdin);
+        assert_eq!(o.status.code(), Some(1), "put {stdin:?}");
+        assert_eq!(
+            text(&o.stderr).trim(),
+            "secretant: the value is empty; nothing was stored"
+        );
+    }
+    assert!(text(&r.cmd(&["list"], "").stdout).trim().is_empty());
+    // An existing secret is not overwritten by an empty rotate.
+    assert!(r.cmd(&["put", NAME], VALUE).status.success());
+    let o = r.cmd(&["rotate", NAME], "");
+    assert_eq!(o.status.code(), Some(1));
+    assert_eq!(text(&r.cmd(&["get", NAME], "").stdout), VALUE);
+    assert!(
+        text(&r.cmd(&["get", NAME, "--version", "2"], "").stderr).contains("secretant:"),
+        "no version 2 exists"
+    );
+}
+
+#[test]
 fn a_value_is_never_an_argument() {
     let r = Run::new();
     assert!(r.cmd(&["init"], "").status.success());
