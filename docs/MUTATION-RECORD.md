@@ -90,7 +90,19 @@ No Windows run changed. The Linux run changed in both directions:
 - `os::keystore::{ready, protect, unprotect}` (`:1117` to `:1148`) and `os::systemd_creds::{run, protect, unprotect}` (`:1175` to `:1193`): their tests (`os_wrap_round_trips_and_a_wrong_item_does_not_open`, `systemd_creds_wrap_round_trips_and_a_damaged_blob_does_not_open`) print a skip and pass when this distribution has no Secret Service or `systemd-creds` answering; the CI jobs set `SECRETANT_OS_WRAP_REQUIRED=1` so there they must work. These mutants are not measured here, and the baseline passing says nothing about them.
 - `os::is_private` (`:1200`) and `os::restrict` (`:1237` to `:1267`): the Windows ACL bodies, not compiled on Linux.
 
-Open work: a mutation run on a runner where the key store answers (`os-store-probe.yml` already runs those tests with the requirement set) is the place to measure the keystore ones; until then they stay "not measured", not "caught".
+### The OS key wrap code on runners where the key store answers (2026-12-19, `.github/workflows/os-store-mutants.yml`)
+
+`cargo mutants --features os-keystore --file src/store.rs --re 'os::keystore|os::systemd_creds|try_wrap|push_os_wrap|add_os_wrap' --no-shuffle --jobs 1 --timeout 600 -- --locked --lib --test installer`, in a GitHub-hosted runner with the key store required (`SECRETANT_OS_WRAP_REQUIRED=1`, `SECRETANT_SYSTEMD_CREDS_REQUIRED=1`), so the wrap tests fail instead of skipping. cargo-mutants 27.1.0.
+
+| Runner | Tree | Mutants | Caught | Missed | Unviable |
+|---|---|---|---|---|---|
+| ubuntu-latest (gnome-keyring under `dbus-run-session`; `systemd-creds --user`) | 8bfa6a7 (tests as on main) | 61 | 23 | 5 | 33 |
+| ubuntu-latest | f2e4e92 (with the two new tests) | 61 | 28 | 0 | 33 |
+| macos-latest (a temporary default Keychain), `--exclude-re systemd` (Linux-only code) | f2e4e92 | 32 | 19 | 0 | 13 |
+
+The five survivors on ubuntu, and what caught each: `os::keystore::ready` to `true` and to `false`, `os::keystore::protect` to `None` and `delete !` in it (`:1120`, `:1140`): `add_os_wrap` falls back to `systemd-creds` when the Secret Service fails, and the old round-trip test accepted either wrap kind, so a broken Secret Service wrap went unnoticed. `os_wrap_keystore_itself_holds_the_key_and_gives_it_back_only_for_its_own_item` calls the keystore wrap directly (round trip, another item name, a name that is not text, an empty name, two protections are two items). `os::systemd_creds::run` `&&` to `||` (`:1188`): `systemd_creds_returns_a_key_only_for_a_good_credential_with_something_in_it` (a credential of an empty value must give no key, and a damaged one none).
+
+With this run the "not measured" keystore and `systemd-creds` mutants of the Linux table above are measured: all caught or unviable on both runners. The two Windows-only and the Unix stub mutants named above stay with the runs that compile them. The workflow is manual (and runs when its own file changes); it is not a required check.
 
 ## `secretant-mcp` (2026-12-18, `--all-features`, `--jobs 1`)
 
