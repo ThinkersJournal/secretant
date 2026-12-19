@@ -299,3 +299,75 @@ pub const PLAIN_WORDS: &str = "Your secrets are kept on this computer, protected
 pub fn plain_words(protection: &str) -> String {
     PLAIN_WORDS.replace("{protection}", protection)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn each_install_error_has_its_own_sentence() {
+        let all = [
+            (InstallError::Exists, "a store already exists there"),
+            (
+                InstallError::StalePlan,
+                "the situation changed since the plan was made: plan again",
+            ),
+            (
+                InstallError::OsWrapUnavailable,
+                "this system has no operating-system-bound wrap: use a passphrase and a recovery key",
+            ),
+            (
+                InstallError::RecoveryNotConfirmed,
+                "the recovery key typed back did not open the new store; nothing was finished",
+            ),
+            (
+                InstallError::WrongUnlock,
+                "the passphrase or key did not open the store",
+            ),
+            (
+                InstallError::EmptyPassphrase,
+                "an empty passphrase is not allowed",
+            ),
+            (
+                InstallError::Damaged,
+                "the store file is damaged or not a store this version reads",
+            ),
+            (InstallError::Io, "a file operation failed"),
+        ];
+        for (e, s) in all {
+            assert_eq!(e.to_string(), s);
+        }
+    }
+
+    #[test]
+    fn each_store_error_maps_to_its_own_install_error() {
+        for (from, to) in [
+            (StoreError::AlreadyExists, InstallError::Exists),
+            (StoreError::WrongPassphrase, InstallError::WrongUnlock),
+            (StoreError::WrongRecoveryKey, InstallError::WrongUnlock),
+            (StoreError::OsWrapFailed, InstallError::WrongUnlock),
+            (StoreError::EmptyPassphrase, InstallError::EmptyPassphrase),
+            (StoreError::Io, InstallError::Io),
+            (StoreError::NotFound, InstallError::Damaged),
+        ] {
+            assert_eq!(InstallError::from(from), to);
+        }
+    }
+
+    #[test]
+    fn discarding_pending_files_ignores_absent_ones_but_reports_a_real_failure() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("s.secretant");
+        // Nothing there: fine.
+        assert_eq!(discard_pending(&path), Ok(()));
+        // Files there: removed, and the store at PATH is left alone.
+        std::fs::write(&path, b"store").unwrap();
+        std::fs::write(pending_path(&path), b"p").unwrap();
+        assert_eq!(discard_pending(&path), Ok(()));
+        assert!(!pending_path(&path).exists());
+        assert!(path.exists());
+        // A pending name that cannot be removed as a file (a directory) is an Io error, not ignored.
+        std::fs::create_dir(pending_path(&path)).unwrap();
+        assert_eq!(discard_pending(&path), Err(InstallError::Io));
+    }
+}

@@ -165,6 +165,7 @@ fn plan_apply_and_read_back_send_the_value_once_and_show_none() {
     let w = worker(&f);
     let plan = plan_cloudflare(&r.store, &r.ledger, &w, "cf_token", maps()).unwrap();
     assert_eq!(plan.actions(), [(0, Action::Create)]);
+    assert!(!plan.is_noop(), "a plan that sends a secret is not a no-op");
     let mut shown = format!("{plan:?}");
     // The plan sent no value: only list calls so far.
     assert!(f.log.lock().unwrap().iter().all(|q| q.method == "GET"));
@@ -238,6 +239,13 @@ fn a_worker_changed_after_the_plan_is_refused_and_nothing_is_sent() {
         apply_cloudflare(&r.store, &mut r.ledger, &w, "cf_token", &plan).err(),
         Some(CloudflarePlaceError::StalePlan)
     );
+    assert_eq!(
+        CloudflarePlaceError::StalePlan.to_string(),
+        "the Worker changed since the plan was made: plan again"
+    );
+    let denied = CloudflarePlaceError::Cloudflare(CloudflareError::Denied);
+    assert_eq!(denied.to_string(), CloudflareError::Denied.to_string());
+    assert!(!denied.to_string().is_empty());
     assert!(f.log.lock().unwrap().iter().all(|q| q.method == "GET"));
 }
 

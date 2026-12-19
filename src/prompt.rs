@@ -33,13 +33,21 @@ pub struct Terminal;
 
 impl Ask for Terminal {
     fn secret(&mut self, prompt: &str) -> Result<SecretValue, AskError> {
-        if !std::io::stdin().is_terminal() || !std::io::stderr().is_terminal() {
+        if !has_terminal(
+            std::io::stdin().is_terminal(),
+            std::io::stderr().is_terminal(),
+        ) {
             return Err(AskError::NoTerminal);
         }
         eprint!("{prompt}");
         let answer = rpassword::read_password().map_err(|_| AskError::Failed)?;
         Ok(SecretValue::from_string(answer))
     }
+}
+
+/// Asking needs a person: the answer is typed on stdin and the question shown on stderr, so both must be terminals.
+fn has_terminal(stdin_tty: bool, stderr_tty: bool) -> bool {
+    stdin_tty && stderr_tty
 }
 
 /// The passphrase of an existing store.
@@ -103,6 +111,27 @@ mod tests {
             answers: answers.to_vec(),
             shown: Vec::new(),
         }
+    }
+
+    /// Without a terminal on both ends the real prompt refuses and reads nothing. (Run from a real
+    /// terminal there is nothing to check: asking would wait for a person.)
+    #[test]
+    fn asking_needs_a_terminal_on_both_ends() {
+        assert!(has_terminal(true, true));
+        assert!(!has_terminal(true, false));
+        assert!(!has_terminal(false, true));
+        assert!(!has_terminal(false, false));
+    }
+
+    #[test]
+    fn the_real_prompt_refuses_without_a_terminal() {
+        if std::io::stdin().is_terminal() && std::io::stderr().is_terminal() {
+            return;
+        }
+        assert_eq!(
+            Terminal.secret("Passphrase: ").err(),
+            Some(AskError::NoTerminal)
+        );
     }
 
     #[test]

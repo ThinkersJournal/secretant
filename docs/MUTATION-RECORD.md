@@ -163,3 +163,28 @@ Run 1 survivors (31), by cause:
 - the Cloudflare verify exit status (`|=` to `&=`, `!=` to `==`; 2): `still_bad` and `only_in_sync_is_not_a_failure`. Runs 2 and 3 found that the first two forms of that fix left one survivor each; run 4 has none.
 
 **Survivors left: none** in the functions measured by run 4. The command's own `cloudflare` flow (reading the manifest, calling the API, printing) still has no end-to-end test from the command line; only the library is tested against a fake API (`tests/place_cloudflare.rs`).
+
+## `read`, `value`, `prompt`, `secrets_step`, `place_step`, `installer` (2026-12-19, `--jobs 1`)
+
+One run per file, from main 1c00d20, each as `cargo mutants -p secretant --no-shuffle --jobs 1 --timeout 600 --file src/<file>.rs -- --locked --lib --test secrets_step --test place_step --test installer --test installer_example --test wipe_on_drop --test own_schema`, through the build slot, its own output directory (`mut-rest-<file>`). The `cloudflare` module of `place_step.rs` is compiled only with the feature, so it got its own run (`--features cloudflare --re 'cloudflare::' -- --lib --test place_cloudflare`).
+
+| File | Mutants | Caught | Missed | Unviable |
+|---|---|---|---|---|
+| `read.rs` | 11 | 4 | 2 | 5 |
+| `value.rs` | 9 | 8 | 0 | 1 |
+| `prompt.rs` | 10 | 0 | 5 | 5 |
+| `secrets_step.rs` | 56 | 44 | 5 | 7 |
+| `place_step.rs`, no feature | 40 | 11 | 22 (19 are the `cloudflare` module, not compiled) | 7 |
+| `place_step.rs`, `cloudflare::` with the feature | 19 | 9 | 2 | 8 |
+| `installer.rs` | 23 | 12 | 5 | 6 |
+
+Survivors, by cause, and what covers them now:
+
+- Debug and Display text (`ReadConfig`, `SecretReader`, `SecretsError`, `SecretsPlan`, `PlaceError`, `CloudflarePlaceError`, `InstallError`; 9): each now has a test of its exact text.
+- `From<StoreError>` arms (`SecretsError::BadName`, `InstallError::Exists`, `EmptyPassphrase`, `Io`; 4): a test maps every store error and checks the result.
+- `is_noop` and `read_back_place` returning a fixed value (3): the first plan is asserted not a no-op and the read-back asserted to have one state per placement.
+- `discard_pending` ignoring every error kind (1): a test makes the pending name a directory and expects `Io`.
+- `Terminal::secret` terminal test (3: `||` to `&&`, two `delete !`) and `new_passphrase` / `new_bundle_passphrase` `!=` to `==` (2): the first run measured `prompt.rs` with `--lib`, which does not contain the binary's `prompt` module, so all five showed as missed; they are measured with `--bin secretant`. The terminal test is now the function `has_terminal`, tested for all four cases.
+- `base64_standard` `|` to `^` at `secrets_step.rs:277` and `:278` (2): equivalent. The three shifted parts occupy disjoint bits, so `|` and `^` give the same result for every input; no test can tell them apart.
+
+A second run of the survivors' functions (`--re`, `--features cloudflare`, over the five files, `--lib` and the integration tests) found 34 mutants: 24 caught, 7 unviable, 3 missed, all in `Terminal::secret` (the binary's module, outside `--lib`). A third run, `--file src/prompt.rs --re 'has_terminal|Terminal' -- --bin secretant`: 5 mutants, 2 caught, 1 unviable, 2 timeouts (`delete !` in `Terminal::secret` and `has_terminal` returning `true` make the real prompt wait for typed input, which the 600 s limit ends; counted as detected, not as caught by an assertion). Missed after all runs: 0 apart from the two equivalent `base64_standard` mutants.

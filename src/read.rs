@@ -317,5 +317,8 @@ mod tests {
         assert!(!shown.contains(path.to_string_lossy().as_ref()));
         let c = cfg(path, ReadUnlock::Passphrase(pass(CANARY)), 1);
         assert!(!format!("{c:?}").contains(CANARY));
+        // What they do print is the fixed word, nothing of the config.
+        assert_eq!(format!("{c:?}"), "ReadConfig(<redacted>)");
+        assert_eq!(format!("{r:?}"), "SecretReader(<redacted>)");
     }
 }

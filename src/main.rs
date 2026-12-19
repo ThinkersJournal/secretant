@@ -344,6 +344,64 @@ fn verify_word(st: State) -> &'static str {
     }
 }
 
+/// Where the Cloudflare API is. Always Cloudflare's, except in a build with the test-only feature
+/// `test-base-url`, which takes SECRETANT_TEST_CF_BASE_URL, and then only for a localhost address:
+/// any other address is refused before a request is made, so the token cannot be sent elsewhere.
+#[cfg(feature = "cloudflare")]
+fn api_base(
+    worker: CloudflareWorker,
+    env: impl Fn(&str) -> Option<std::ffi::OsString>,
+) -> Result<CloudflareWorker, Fail> {
+    #[cfg(feature = "test-base-url")]
+    if let Some(raw) = env("SECRETANT_TEST_CF_BASE_URL") {
+        let url = raw.to_str().and_then(loopback_http_url).ok_or(Fail::Text(
+            "the test API address must be http on localhost; nothing was sent",
+        ))?;
+        return Ok(worker.with_base_url(url));
+    }
+    #[cfg(not(feature = "test-base-url"))]
+    let _ = env;
+    Ok(worker)
+}
+
+/// `s` if it is `http://` followed by host `localhost`, `127.0.0.1` or `[::1]` (and optionally a
+/// port), then nothing or a path; no user information, no other host.
+#[cfg(feature = "test-base-url")]
+fn loopback_http_url(s: &str) -> Option<&str> {
+    let rest = s.strip_prefix("http://")?;
+    let end = rest.find(['/', '?', '#']).unwrap_or(rest.len());
+    let authority = &rest[..end];
+    if authority.is_empty() || authority.contains(['@', '\\', ' ']) {
+        return None;
+    }
+    let (host, port) = if let Some(after) = authority.strip_prefix('[') {
+        let close = after.find(']')?;
+        let tail = &after[close + 1..];
+        (
+            &authority[..close + 2],
+            if tail.is_empty() {
+                None
+            } else {
+                Some(tail.strip_prefix(':')?)
+            },
+        )
+    } else {
+        match authority.split_once(':') {
+            Some((h, p)) => (h, Some(p)),
+            None => (authority, None),
+        }
+    };
+    if !["localhost", "127.0.0.1", "[::1]"].contains(&host) {
+        return None;
+    }
+    if let Some(p) = port
+        && (p.is_empty() || !p.bytes().all(|c| c.is_ascii_digit()))
+    {
+        return None;
+    }
+    Some(s)
+}
+
 #[cfg(feature = "cloudflare")]
 fn cf_plan_word(a: Action) -> &'static str {
     match a {
@@ -683,6 +741,7 @@ fn go(cli: Cli, ask: &mut dyn Ask) -> Result<ExitCode, Fail> {
         #[cfg(feature = "cloudflare")]
         Cmd::Cloudflare { mode, manifest } => {
             let (worker, token, mappings) = read_cf_manifest(&manifest)?;
+            let worker = api_base(worker, |k| std::env::var_os(k))?;
             let s = open(&path, &how, &mut input, ask)?;
             let mut ledger_name = std::ffi::OsString::from(&manifest);
             ledger_name.push(".ledger.json");
@@ -1082,6 +1141,84 @@ mod word_tests {
             said(deliver_fail(DeliverError::Unsupported)),
             "the value does not fit that kind of target"
         );
+    }
+
+    #[cfg(feature = "test-base-url")]
+    #[test]
+    fn only_a_localhost_http_address_is_accepted_for_the_test_api() {
+        for ok in [
+            "http://127.0.0.1:8080/client/v4",
+            "http://localhost:1/client/v4",
+            "http://localhost/client/v4",
+            "http://127.0.0.1",
+            "http://[::1]:9000/client/v4",
+            "http://[::1]/x",
+        ] {
+            assert_eq!(loopback_http_url(ok), Some(ok), "{ok}");
+        }
+        for bad in [
+            "https://127.0.0.1/client/v4",
+            "http://example.com/client/v4",
+            "http://127.0.0.1.evil.example/client/v4",
+            "http://127.0.0.1@evil.example/client/v4",
+            "http://localhost@evil.example",
+            "http://evil.example#@127.0.0.1",
+            "http://evil.example/?127.0.0.1",
+            "http://localhost.evil.example/",
+            "http://127.0.0.1:80:80/",
+            "http://127.0.0.1:/",
+            "http://127.0.0.1:port/",
+            "http://[::1]x/",
+            "http://[::2]/",
+            "http://[::1/",
+            "http://",
+            "http:///client/v4",
+            "http://127.0.0.1\\@evil.example/",
+            "ftp://127.0.0.1/",
+            "127.0.0.1",
+            "",
+        ] {
+            assert_eq!(loopback_http_url(bad), None, "{bad}");
+        }
+    }
+
+    #[cfg(feature = "test-base-url")]
+    #[test]
+    fn the_test_api_address_is_taken_from_the_environment_or_refused_by_name() {
+        let w = || CloudflareWorker::new("a", "s");
+        let set = |v: &'static str| {
+            move |k: &str| (k == "SECRETANT_TEST_CF_BASE_URL").then(|| OsString::from(v))
+        };
+        let moved = api_base(w(), set("http://127.0.0.1:5/client/v4"))
+            .ok()
+            .unwrap();
+        assert!(format!("{moved:?}").contains("http://127.0.0.1:5/client/v4"));
+        assert_eq!(
+            said(
+                api_base(w(), set("http://127.0.0.1@evil.example"))
+                    .err()
+                    .unwrap()
+            ),
+            "the test API address must be http on localhost; nothing was sent"
+        );
+        let unset = api_base(w(), |_| None).ok().unwrap();
+        assert!(format!("{unset:?}").contains("https://api.cloudflare.com/client/v4"));
+    }
+
+    /// A release build has no way to move the API: the variable is not even read.
+    #[cfg(all(feature = "cloudflare", not(feature = "test-base-url")))]
+    #[test]
+    fn a_build_without_the_test_feature_ignores_the_address_variable() {
+        let w = CloudflareWorker::new("a", "s");
+        let asked = std::cell::Cell::new(false);
+        let out = api_base(w, |_| {
+            asked.set(true);
+            Some(OsString::from("http://127.0.0.1:5/client/v4"))
+        })
+        .ok()
+        .unwrap();
+        assert!(!asked.get(), "the variable must not be read");
+        assert!(format!("{out:?}").contains("https://api.cloudflare.com/client/v4"));
     }
 
     #[cfg(feature = "cloudflare")]

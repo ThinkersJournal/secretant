@@ -1,6 +1,6 @@
 [package]
 name = "secretant"
-version = "0.3.3"
+version = "0.3.4"
 edition = "2024"
 description = "A person's or school's own encrypted secret store: a read API for programs, a command line, and delivery to files and Cloudflare Workers."
 keywords = ["secrets", "secret-store", "encryption", "vault", "cli"]
@@ -12,7 +12,7 @@ readme = "README.md"
 rust-version = "1.95"
 
 [package.metadata.docs.rs]
-all-features = true
+features = ["cloudflare", "os-keystore"]
 
 [workspace]
 members = [".", "crates/secretant-mcp"]
@@ -22,6 +22,11 @@ members = [".", "crates/secretant-mcp"]
 # (`secretant::cf`, `secretant cloudflare ...`) and its HTTP client.
 default = []
 cloudflare = ["dep:minreq"]
+# TEST ONLY, off by default, not for install or any release build: lets the `secretant cloudflare` binary be pointed at a
+# fake API on this machine through SECRETANT_TEST_CF_BASE_URL, so its tests can run plan, apply and verify end to end.
+# Even with the feature on, only an http URL whose host is localhost, 127.0.0.1 or [::1] is accepted; anything else is refused
+# before a request is made, so the API token cannot be redirected to another host. Needs `cloudflare`.
+test-base-url = ["cloudflare"]
 # Off by default: the macOS Keychain and Linux Secret Service key wraps (`Unlock::Os` off Windows). Pulls the keyring
 # ecosystem (zbus on Linux); Windows needs nothing extra.
 os-keystore = ["dep:keyring-core", "dep:apple-native-keyring-store", "dep:dbus-secret-service-keyring-store"]
@@ -35,11 +40,11 @@ minreq = { version = "3.0.0", features = ["https-rustls"], optional = true }
 redactant = "0.1"
 rpassword = "7.5.5"
 serde = { version = "1.0.230", features = ["derive"] }
-serde_json = "1.0.154"
+serde_json = "1.0.157"
 zeroize = "1.9.2"
 
 [dev-dependencies]
-configurant = "0.14.1"
+configurant = "0.14.8"
 log = "0.4.35"
 tempfile = "3.27.0"
 
@@ -66,3 +71,7 @@ required-features = ["cloudflare"]
 [[test]]
 name = "place_cloudflare"
 required-features = ["cloudflare"]
+
+[[test]]
+name = "cloudflare_cli"
+required-features = ["test-base-url"]
