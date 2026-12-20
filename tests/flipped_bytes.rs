@@ -50,7 +50,11 @@ fn a_flipped_byte_anywhere_in_a_store_file_is_refused_or_changes_nothing() {
         }
     }
     // most positions are covered by the format; a count of zero would mean the loop tested nothing
-    assert!(refused * 2 > good.len(), "only {refused} of {} refused", good.len());
+    assert!(
+        refused * 2 > good.len(),
+        "only {refused} of {} refused",
+        good.len()
+    );
 }
 
 #[test]
@@ -86,5 +90,9 @@ fn a_flipped_byte_anywhere_in_a_backup_fails_check_and_restore_or_changes_nothin
             );
         }
     }
-    assert!(refused * 2 > good.len(), "only {refused} of {} refused", good.len());
+    assert!(
+        refused * 2 > good.len(),
+        "only {refused} of {} refused",
+        good.len()
+    );
 }
