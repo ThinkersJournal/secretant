@@ -89,3 +89,15 @@ From reading alone (unverified): the library example needs a hidden `fn main` wr
 **Method.** A fresh Sonnet agent, that README only, build through the build slot. **Blocked again:** it waited about 100 minutes for a slot and never built, so no run happened. What it could judge by reading, after the "Running it" section existed: the build command, binary name and `--config` flag were enough (task 1 worked from the README alone). Gaps it named: how to create the store the config points at; how the OS unlock is set up; no sample `initialize`, `tools/list` or `tools/call` lines or framing; what `agent_unreadable` means; where `status` and `hint` sit in a result; and `denied` reads as a person's choice although a build without `hello` also gives it. A canary check was not tried (a placement needs a person to approve it).
 
 **Fixed in the README (next PR):** the store must exist with the OS wrap (`secretant --store ... init --add-os`); the ledger and record are created if missing; stdio framing is newline-delimited JSON-RPC; no non-interactive approval; the `denied` row names the missing `hello` build. **Not fixed:** a sample result, and what `agent_unreadable` does (needs the code owner's wording). **Repeat needed** when a slot is free.
+
+## Registry repeat: secretant 0.3.5 from crates.io (2026-12-20, second attempt)
+
+**Method.** A fresh Sonnet agent, the registry README of 0.3.5 only, `cargo install secretant --version 0.3.5` (a slot came at once, 1 min 30 s). **Task 1 (library) not run:** its `cargo init` waited about 90 minutes for a slot; the README example was read only and looked complete.
+
+| Task | Outcome |
+|---|---|
+| Command line | Worked as written: `init`, `put`, `list`, `get`, `run` (with `MSYS_NO_PATHCONV=1`, as the README says). |
+| `deliver` | Worked first time with native paths and an existing parent directory: plan, apply (`placed version 1`), verify (`in-sync`), a second plan `unchanged`, and after a hand edit `drifted`, exit 1, as documented. |
+| Protection claims | Held: a value given as an argument was refused (`wrong usage`, exit 2) without echo; 0 canary hits in the store, its `.prev` and the ledger; the canary appeared only in the delivered file. Owner-only permissions were not checked by the agent. |
+
+**Not stated in the README (agent's list):** `put` prints `version 1`; `get` prints no trailing newline; where `--passphrase-env` goes (before the subcommand worked; after it not tried); whether a manifest path may be relative; what `apply` does when the target exists with other content; whether `plan` and `apply` exit non-zero for `blocked`. **Nothing wrong or misleading found.**
