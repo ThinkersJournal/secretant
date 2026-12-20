@@ -15,7 +15,7 @@ The agent face of SecretAnt. An agent reaches the store through four tools: `lis
 | `path-not-allowed` | The directory is outside every allowed folder, or the target is a link or a folder. |
 | `out-of-scope` | This role may not use that name; `list_names` shows the names it may. |
 | `no-such-name` | The store has no secret by that name. |
-| `denied` | The person declined the placement. |
+| `denied` | The person declined the placement, or this build has no approval prompt (built without `hello`, every `deliver` is refused this way; build with `--features stdio,hello`). |
 | `timed-out` | The person did not answer in time; ask again. |
 | `approval-unavailable` | No way to ask the person is available; nothing was placed. |
 | `record-failed` | The record of the call could not be written, so nothing was done. |
@@ -37,6 +37,8 @@ The person who owns the machine writes `host.json`; an agent never supplies it. 
      "ledger": "C:/ops/ledger.json", "record": "C:/ops/record.log",
      "roots": [{"path": "C:/run/app", "agent_unreadable": false}]}
 
-`prefixes` are the secret-name prefixes this role may see; `roots` are the only folders a placement may go into. The store is opened with the OS unlock (the Windows wrap), never a passphrase from an argument, the environment or this file, and the server exits at start if it cannot. Build it without `hello` and every `deliver` is refused with `denied`; `list_names`, `ledger_read` and `verify_placement` still work.
+`prefixes` are the secret-name prefixes this role may see; `roots` are the only folders a placement may go into. The store must already exist and carry the operating-system wrap: make it with the command line, `secretant --store C:/ops/store.json init --add-os` (the same file as `store` above; see the SecretAnt README). The ledger and the record are created if missing. The store is opened with the OS unlock (the Windows wrap), never a passphrase from an argument, the environment or this file, and the server exits at start if it cannot. Build it without `hello` and every `deliver` is refused with `denied`; `list_names`, `ledger_read` and `verify_placement` still work.
 
 `list_names` and `ledger_read` take no arguments. `verify_placement` and `deliver` take `{"placements": [{"name": "APP_TOKEN", "path": "C:/run/app/token"}]}`; add `"var"` for a placement into an environment file.
+
+The server is the standard MCP stdio server: it reads and writes newline-delimited JSON-RPC on stdin and stdout, so any MCP client can start it as `secretant-mcp --config host.json`. Placing a secret needs a person to approve each placement on the machine (Windows Hello); there is no non-interactive approval.

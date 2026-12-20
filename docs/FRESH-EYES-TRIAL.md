@@ -83,3 +83,9 @@
 **Method.** A fresh Sonnet agent, the registry README of 0.3.5 only. **Blocked:** its two cargo builds (`cargo add` project and `cargo install secretant --version 0.3.5`) waited over 25 minutes in the build-slot queue without starting, so no task (library, command line, `deliver`, a protection claim) produced a result. The 0.3.5 publish itself was read: crates.io max stable 0.3.5 (updated 2026-12-20T04:15Z), tag `v0.3.5` on c3c64dd, docs.rs `doc_status` true. **To repeat** when a slot is free.
 
 From reading alone (unverified): the library example needs a hidden `fn main` wrapper, and `cargo add secretant` is written without a version.
+
+## `crates/secretant-mcp/README.md`, second attempt (2026-12-20, main c3c64dd): reading only
+
+**Method.** A fresh Sonnet agent, that README only, build through the build slot. **Blocked again:** it waited about 100 minutes for a slot and never built, so no run happened. What it could judge by reading, after the "Running it" section existed: the build command, binary name and `--config` flag were enough (task 1 worked from the README alone). Gaps it named: how to create the store the config points at; how the OS unlock is set up; no sample `initialize`, `tools/list` or `tools/call` lines or framing; what `agent_unreadable` means; where `status` and `hint` sit in a result; and `denied` reads as a person's choice although a build without `hello` also gives it. A canary check was not tried (a placement needs a person to approve it).
+
+**Fixed in the README (next PR):** the store must exist with the OS wrap (`secretant --store ... init --add-os`); the ledger and record are created if missing; stdio framing is newline-delimited JSON-RPC; no non-interactive approval; the `denied` row names the missing `hello` build. **Not fixed:** a sample result, and what `agent_unreadable` does (needs the code owner's wording). **Repeat needed** when a slot is free.
