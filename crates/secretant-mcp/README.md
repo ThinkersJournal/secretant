@@ -25,6 +25,25 @@ The agent face of SecretAnt. An agent reaches the store through four tools: `lis
 | `io` | The file could not be read or written. |
 | `bad-request` | Each placement needs a `name` and an absolute `path` (and a `var` for an environment file). |
 
+## What a result looks like
+
+Each tool answers with one JSON object. `verify_placement` and `deliver` answer `{"placements": [...]}`, one entry per placement in the order asked, each with `name`, `path`, a `status` word, `version` (a number for `placed`, otherwise `null`) and, only for a status that asks you to change something, a one-sentence `hint`:
+
+    {"placements": [
+      {"name": "APP_TOKEN", "path": "C:/run/app/token", "status": "placed", "version": 3},
+      {"name": "APP_OLD", "path": "C:/run/app/old", "status": "no-such-name", "version": null,
+       "hint": "the store has no secret by that name; list_names shows the names"}]}
+
+An answer never holds a secret value, and a `hint` is a fixed sentence, never built from the store or from what you sent. A call that fails as a whole answers `{"error": "<word>"}` with a word from the table above.
+
+## When the store errors
+
+`store-error` means the person's store could not be opened or read (locked, moved, damaged). Nothing was placed and retrying the same call does not help: tell the person, who runs `secretant --store <path> list` to see what is wrong. `io` means a file or the ledger could not be read or written: check the directory and the file's permissions, then call again.
+
+## Delivering twice
+
+`deliver` is safe to repeat. A call writes the store's latest value to each path and answers `placed` with that version; the same call again writes the same value again and answers the same. The person is asked each time, so call `verify_placement` first and `deliver` only for a status other than `in-sync`.
+
 ## Running it
 
 The crate is a workspace member of the SecretAnt repository and is not on crates.io, so build it from a checkout: `cargo build -p secretant-mcp --features stdio` (the server needs `stdio`; add `hello` on Windows for the approval prompt, `audit` for the hash-chained trail). The binary is `secretant-mcp` and speaks MCP over stdio only, with no network transport:
