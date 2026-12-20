@@ -897,20 +897,20 @@ impl FileStore {
             check_name(name)?;
             // A name that was deleted here comes back as ONE new version after the last it had, so a
             // version number is never reused for different data.
-            if !self.payload.entries.contains_key(name) {
-                if let (Some(g), Some(latest)) = (self.payload.deleted.remove(name), list.last()) {
-                    self.payload.entries.insert(
-                        name.clone(),
-                        vec![Version {
-                            v: g.last_v + 1,
-                            at: now_unix(),
-                            value: latest.value.clone(),
-                            meta: latest.meta.clone(),
-                        }],
-                    );
-                    report.added += 1;
-                    continue;
-                }
+            if !self.payload.entries.contains_key(name)
+                && let (Some(g), Some(latest)) = (self.payload.deleted.remove(name), list.last())
+            {
+                self.payload.entries.insert(
+                    name.clone(),
+                    vec![Version {
+                        v: g.last_v + 1,
+                        at: now_unix(),
+                        value: latest.value.clone(),
+                        meta: latest.meta.clone(),
+                    }],
+                );
+                report.added += 1;
+                continue;
             }
             match self.payload.entries.get_mut(name) {
                 None => {
