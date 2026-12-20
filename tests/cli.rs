@@ -937,9 +937,9 @@ fn deliver_verify_reports_loose_permissions_and_apply_repairs_them() {
 const STRIDE: usize = 9;
 
 /// One byte changed across an export bundle: the dry-run import must be refused (exit 1) or
-/// say exactly what it says for the untouched bundle; never a panic, never a canary in the output.
+/// say exactly what it says for the untouched bundle (exit 0); the output holds no value.
 #[test]
-fn a_flipped_byte_anywhere_in_a_bundle_is_refused_or_changes_nothing() {
+fn flipped_byte_in_a_bundle_is_refused_with_exit_1_or_imports_the_same_contents() {
     let a = Run::new();
     assert!(a.cmd(&["init"], "").status.success());
     assert!(a.cmd(&["put", NAME], VALUE).status.success());
@@ -992,9 +992,9 @@ fn a_flipped_byte_anywhere_in_a_bundle_is_refused_or_changes_nothing() {
 }
 
 /// One byte changed across a delivery manifest: `deliver plan` either refuses (exit 1) or
-/// plans (exit 0); never a panic, and the output holds no value.
+/// plans (exit 0); a refusal is a typed error and the output holds no value.
 #[test]
-fn a_flipped_byte_anywhere_in_a_manifest_is_refused_or_planned_never_a_crash() {
+fn flipped_byte_in_a_manifest_is_refused_with_exit_1_or_planned() {
     let r = Run::new();
     assert!(r.cmd(&["init"], "").status.success());
     assert!(r.cmd(&["put", NAME], VALUE).status.success());

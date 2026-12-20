@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! Every single-byte change to a store file or a backup, at every position, must be refused or leave the
-//! contents exactly as they were; it must never open to different data, and never panic. The control is the
+//! contents exactly as they were: a flipped byte is refused with a typed error, or the data read back is the
+//! original; the output holds no value. The control is the
 //! unflipped file, which opens and holds the value.
 
 use secretant::{FileStore, KdfParams, SecretValue, Store, Unlock, check_backup, restore};
@@ -27,7 +28,7 @@ fn made(dir: &tempfile::TempDir) -> (std::path::PathBuf, SecretValue) {
 }
 
 #[test]
-fn a_flipped_byte_anywhere_in_a_store_file_is_refused_or_changes_nothing() {
+fn flipped_byte_in_a_store_file_is_refused_with_a_typed_error_or_leaves_the_contents() {
     let dir = tempfile::tempdir().unwrap();
     let (path, pw) = made(&dir);
     let good = fs::read(&path).unwrap();
@@ -58,7 +59,7 @@ fn a_flipped_byte_anywhere_in_a_store_file_is_refused_or_changes_nothing() {
 }
 
 #[test]
-fn a_flipped_byte_anywhere_in_a_backup_fails_check_and_restore_or_changes_nothing() {
+fn flipped_byte_in_a_backup_is_refused_with_a_typed_error_or_leaves_the_contents() {
     let dir = tempfile::tempdir().unwrap();
     let (path, pw) = made(&dir);
     let backup = dir.path().join("b.secretant");
