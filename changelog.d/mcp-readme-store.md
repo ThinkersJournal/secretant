@@ -1,3 +1,3 @@
-kind: docs
+kind: dependencies and docs
 ---
-The `secretant-mcp` README says how the store is made (`secretant --store ... init --add-os`), that the ledger and record are created if missing, that the server speaks newline-delimited JSON-RPC on stdio, that placing needs a person to approve it, and that `denied` also means a build without `hello` (`crates/secretant-mcp/README.md`). `docs/FRESH-EYES-TRIAL.md` records the second reading-only attempt.
+`secretant-mcp` takes auditant 0.5.0 (`crates/secretant-mcp/Cargo.toml`); `docs/DESIGN-DELETE.md` designs `Store::delete` (no code), and `docs/DESIGN.md` points to it; the ROADMAP and HANDOFF status are current; the `secretant-mcp` README gains store setup, framing and the `denied` note; `docs/FRESH-EYES-TRIAL.md` records two README trials.

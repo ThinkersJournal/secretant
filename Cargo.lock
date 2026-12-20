@@ -140,9 +140,9 @@ dependencies = [
 
 [[package]]
 name = "auditant"
-version = "0.4.8"
+version = "0.5.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "df2cc7884de61b651073126eb2d7cbe3a27d00ba3f77c87b0022b3de4310bbd5"
+checksum = "0605c155fb9dc21a983ef5364dca7d6ca16fd0cf672164af3a001f5075324c87"
 dependencies = [
  "blake3",
  "ed25519-dalek",
