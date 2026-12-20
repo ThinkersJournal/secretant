@@ -2,7 +2,7 @@
 
 ## After 0.3.6: deleting an entry
 
-`secretant delete NAME` and `Store::delete` are new (the trait method defaults to `StoreError::Unsupported`, so existing `Store` implementations compile unchanged). **After your first delete, older releases refuse the store** (its file says `format` 2 while a deleted name is recorded); upgrade every program that opens the store first. A store that never deleted anything stays format 1.
+`secretant delete NAME` and `Store::delete` are new (the trait method defaults to `StoreError::Unsupported`, so existing `Store` implementations compile unchanged). **After your first delete, older releases refuse the store** (its file says `format` 2 while a deleted name is recorded); upgrade every program that opens the store first. A `put` of the last deleted name returns the file to format 1, and a store that never deleted anything stays format 1.
 
 ## After 0.3.1
 
