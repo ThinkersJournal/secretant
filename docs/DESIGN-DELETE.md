@@ -44,7 +44,7 @@ A person (not an agent) can remove a secret they no longer use, so the store sto
 3. A stale handle's `delete` returns `Changed` and writes nothing; two handles, as in `tests/two_writers.rs`.
 4. After `delete` without `--purge-previous`, `.prev` still holds the entry (stated behaviour); with it, `.prev` is absent and the live file reads back.
 5. Every flipped byte of a store with a tombstone is refused or leaves the contents as they were (extends `tests/flipped_bytes.rs`).
-6. A store with `deleted` in the previous release's reader: **run 2026-12-20 with secretant 0.3.5 from crates.io against a store written by this code: it opens, lists and reads the other entries, and ignores `deleted`; after a save by 0.3.5 the record is gone and a later `put` of the deleted name returned version 1.** So `format` stays 1 (the key is left out while empty), the limit is stated in `docs/FORMAT.md` and the README, and mixing versions after a delete is the owner's to avoid.
+6. A store with `deleted` in the previous release's reader: **run 2026-12-20 with secretant 0.3.5 from crates.io against a store written by the first draft of this code (`format` 1 with the key): it opened it, ignored `deleted`, and after its own save the record was gone and a later `put` returned version 1 again.** pm-ants ruled: `format` 2 while the map is not empty, 1 otherwise. Re-run with the 0.3.5 reader against the format 2 file: it refuses (see the run recorded in `docs/FORMAT.md`'s section and `tests/delete.rs`).
 7. The CLI: wrong typed-back name changes nothing; `--confirm` with a different name changes nothing; no value in any output.
 8. `secretant-mcp` lists exactly its four tools.
 9. Mutation run over the new functions (`docs/MUTATION-RECORD.md`), with the slot.

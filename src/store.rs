@@ -28,6 +28,9 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use zeroize::Zeroizing;
 
 const FORMAT: u32 = 1;
+/// Written only while the payload holds a record of a deleted name, so a reader from before deletion
+/// refuses the file instead of ignoring the record and dropping it on its next save.
+const FORMAT_DELETED: u32 = 2;
 const AAD_DATA: &[u8] = b"secretant-1-data";
 const AAD_WRAP: &[u8] = b"secretant-1-wrap";
 const KEY_LEN: usize = 32;
@@ -594,7 +597,7 @@ impl FileStore {
             Err(_) => return Err(StoreError::Io),
         };
         let image: FileImage = serde_json::from_slice(&bytes).map_err(|_| StoreError::Corrupt)?;
-        if image.format != FORMAT {
+        if image.format != FORMAT && image.format != FORMAT_DELETED {
             return Err(StoreError::UnsupportedFormat);
         }
         let mut data_key: Option<Zeroizing<[u8; KEY_LEN]>> = None;
@@ -786,7 +789,7 @@ impl FileStore {
             Err(_) => return Err(StoreError::Io),
         };
         let image: FileImage = serde_json::from_slice(&bytes).map_err(|_| StoreError::Corrupt)?;
-        if image.format != FORMAT {
+        if image.format != FORMAT && image.format != FORMAT_DELETED {
             return Err(StoreError::UnsupportedFormat);
         }
         if from_hex(&image.nonce).is_none() || from_hex(&image.ciphertext).is_none() {
@@ -970,7 +973,11 @@ impl FileStore {
         let sealed = seal(self.data_key.as_ref(), &nonce, AAD_DATA, &plain)?;
         let wraps = self.wraps.clone();
         let image = FileImage {
-            format: FORMAT,
+            format: if self.payload.deleted.is_empty() {
+                FORMAT
+            } else {
+                FORMAT_DELETED
+            },
             wraps,
             nonce: to_hex(&nonce),
             ciphertext: to_hex(&sealed),

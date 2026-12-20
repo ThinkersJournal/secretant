@@ -176,3 +176,30 @@ fn a_store_that_does_not_implement_delete_says_unsupported() {
     }
     assert_eq!(NoDelete.delete("x"), Err(StoreError::Unsupported));
 }
+
+#[test]
+fn the_file_says_format_2_only_while_a_deleted_name_is_recorded() {
+    let dir = tempfile::tempdir().unwrap();
+    let (path, pw) = made(&dir);
+    let fmt = || FileStore::inspect(&path).unwrap().format;
+    let mut s = FileStore::open(&path, &pw).unwrap();
+    s.put("db", sv("one"), BTreeMap::new()).unwrap();
+    assert_eq!(fmt(), 1, "a store that never deleted is format 1");
+    s.delete("db").unwrap();
+    assert_eq!(fmt(), 2, "a recorded deletion is format 2");
+    // a reader of this release opens format 2, and the entry is gone
+    assert!(FileStore::open(&path, &pw).unwrap().list().is_empty());
+    // putting the name back removes the last record: format 1 again
+    s.put("db", sv("two"), BTreeMap::new()).unwrap();
+    assert_eq!(fmt(), 1);
+    // a file that says an unknown format is still refused
+    fs::write(
+        &path,
+        b"{\"format\":3,\"wraps\":[],\"nonce\":\"\",\"ciphertext\":\"\"}",
+    )
+    .unwrap();
+    assert_eq!(
+        FileStore::open(&path, &pw).err(),
+        Some(StoreError::UnsupportedFormat)
+    );
+}
