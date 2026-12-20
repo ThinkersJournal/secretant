@@ -34,7 +34,7 @@ A person (not an agent) can remove a secret they no longer use, so the store sto
 
 - **A person only.** No agent tool: `secretant-mcp` gets no `delete` tool, and `list_names`/`ledger_read` stay as they are. A test fails if the tool list gains one.
 - **CLI**: `secretant delete NAME` asks on the terminal for the name typed back (no yes/no, so a stray Enter cannot confirm). Without a terminal it needs `--confirm NAME`, which must equal `NAME`. Neither form reads the value; the command prints `NAME deleted (last version N)` and nothing else.
-- **Record**: the delivery ledger's terms: the store appends a line to the ledger's sibling record only if the host configured one; the store itself holds the tombstone (name, last version, time), which is the durable record and carries no value. `secretant list --deleted` prints tombstones.
+- **Record**: the store holds the tombstone (name, last version, time), which is the durable record and carries no value; `secretant list --deleted` prints tombstones. The delivery ledger is not edited by a delete (its entries still name the version that was placed). In `secretant-mcp` nothing changes: it has no delete tool, so its own record gets no delete line.
 - **Errors** name a class only (`not found`, `changed`, `io`), never the name's neighbours or a value.
 
 ## Tests first (each known-bad: it fails before the code exists)
