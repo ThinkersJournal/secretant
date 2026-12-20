@@ -63,3 +63,23 @@
 **Fixed in the README by the PR that records this repeat:** the Git Bash note now sits under the first `run` example; the `init` line names `--passphrase-env init` for scripts; the output order is the manifest order; the service guide is said to be in the crate package (docs.rs does not show it); the `secretant-mcp` README link is an absolute URL (that crate is not in the package).
 
 **Not fixed:** `deliver plan` and `verify` lines name the secret, not the target, so three placements of one secret are told apart by order only (a possible output change; for the cluster PM); the README does not say that a rotate to a byte-identical value verifies as `in-sync`.
+
+## `crates/secretant-mcp/README.md` from a checkout (2026-12-20, main c3c64dd)
+
+**Method.** A fresh Sonnet agent, that README only, in the repository checkout; builds through the build slot. **Partial:** the build waited about 30 minutes for a slot and the agent stopped at its 20-minute limit, so tasks 2 to 4 (run the stdio server, read a refusal, check the no-secret claim) were not done. The result below is task 1 only, from reading.
+
+| Task | Outcome |
+|---|---|
+| What the crate is | Clear: the agent face, four tools, none returns a value, a status table with a fix per word. |
+| How to build and run it | Failed: the README gave no build command, no binary name, no mention of stdio, no way to point it at a store, no config, no tool arguments. The title "(not published)" left no way to get it. |
+| A refusal | The vocabulary is good; the README shows no sample result, so where `status` and `hint` sit, and whether a refusal is a JSON-RPC error, is not stated. |
+
+**Fixed in the README by this PR:** a "Running it" section: build command with the `stdio` feature, the binary and `--config host.json`, every key of the config with an example, the OS unlock, what a build without `hello` does, and the arguments of the four tools.
+
+**Not fixed:** a sample tool result (needs a run to copy from); `store-error` still says only that the person who runs it must check it; whether `deliver` is idempotent is not stated. **Repeat needed** once a build slot is free: tasks 2 to 4 against the new README.
+
+## Registry repeat: secretant 0.3.5 from crates.io (2026-12-20): not run
+
+**Method.** A fresh Sonnet agent, the registry README of 0.3.5 only. **Blocked:** its two cargo builds (`cargo add` project and `cargo install secretant --version 0.3.5`) waited over 25 minutes in the build-slot queue without starting, so no task (library, command line, `deliver`, a protection claim) produced a result. The 0.3.5 publish itself was read: crates.io max stable 0.3.5 (updated 2026-12-20T04:15Z), tag `v0.3.5` on c3c64dd, docs.rs `doc_status` true. **To repeat** when a slot is free.
+
+From reading alone (unverified): the library example needs a hidden `fn main` wrapper, and `cargo add secretant` is written without a version.

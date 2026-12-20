@@ -886,3 +886,153 @@ fn a_git_bash_style_path_is_named_as_the_problem_on_windows() {
         "the path is not echoed: {err}"
     );
 }
+
+#[test]
+fn deliver_verify_reports_loose_permissions_and_apply_repairs_them() {
+    let r = Run::new();
+    assert!(r.cmd(&["init"], "").status.success());
+    assert!(r.cmd(&["put", NAME], VALUE).status.success());
+    let dir = r._dir.path().to_path_buf();
+    let out_file = dir.join("loose.secret");
+    let manifest = dir.join("m.json");
+    let body = serde_json::json!({"placements": [{"name": NAME, "file": out_file}]});
+    std::fs::write(&manifest, body.to_string()).unwrap();
+    let m = manifest.to_str().unwrap();
+    assert!(r.cmd(&["deliver", "apply", m], "").status.success());
+
+    // loosen the file by hand: group and others may read it
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(&out_file, std::fs::Permissions::from_mode(0o644)).unwrap();
+    }
+    #[cfg(windows)]
+    {
+        let ok = Command::new("icacls")
+            .arg(&out_file)
+            .args(["/grant", "*S-1-1-0:R"])
+            .output()
+            .unwrap()
+            .status
+            .success();
+        assert!(ok, "icacls could not loosen the file");
+    }
+
+    let loose = r.cmd(&["deliver", "verify", m], "");
+    assert_eq!(loose.status.code(), Some(1));
+    assert_eq!(
+        text(&loose.stdout).lines().collect::<Vec<_>>(),
+        [format!("{NAME} loose-permissions: {}", out_file.display()).as_str()]
+    );
+    no_canary(&loose);
+
+    assert!(r.cmd(&["deliver", "apply", m], "").status.success());
+    let ok = r.cmd(&["deliver", "verify", m], "");
+    assert!(ok.status.success(), "{}", text(&ok.stdout));
+    assert!(text(&ok.stdout).contains(&format!("{NAME} in-sync:")));
+}
+
+/// Every STRIDE-th byte is changed in the two command-line sweeps below (a process per byte; the store and
+/// backup sweeps in `tests/flipped_bytes.rs` cover every position).
+const STRIDE: usize = 9;
+
+/// One byte changed across an export bundle: the dry-run import must be refused (exit 1) or
+/// say exactly what it says for the untouched bundle (exit 0); the output holds no value.
+#[test]
+fn flipped_byte_in_a_bundle_is_refused_with_exit_1_or_imports_the_same_contents() {
+    let a = Run::new();
+    assert!(a.cmd(&["init"], "").status.success());
+    assert!(a.cmd(&["put", NAME], VALUE).status.success());
+    let bundle = a._dir.path().join("bundle.json");
+    let ex = a.cmd(
+        &[
+            "export",
+            bundle.to_str().unwrap(),
+            "--bundle-passphrase-stdin",
+        ],
+        &format!("{BUNDLE_PASS}\n"),
+    );
+    assert!(ex.status.success());
+    let good = std::fs::read(&bundle).unwrap();
+
+    let b = Run::new();
+    assert!(b.cmd(&["init"], "").status.success());
+    let bad_path = b._dir.path().join("bad-bundle.json");
+    let import = |path: &std::path::Path| {
+        b.cmd(
+            &[
+                "import",
+                path.to_str().unwrap(),
+                "--bundle-passphrase-stdin",
+            ],
+            &format!("{BUNDLE_PASS}\n"),
+        )
+    };
+    let control = import(&bundle);
+    assert!(control.status.success(), "{}", text(&control.stderr));
+
+    // Each position costs a process and a key derivation, so every STRIDE-th byte is tried, plus the last.
+    let mut refused = 0;
+    let mut tried = 0;
+    for i in (0..good.len()).step_by(STRIDE).chain([good.len() - 1]) {
+        tried += 1;
+        let mut bad = good.clone();
+        bad[i] ^= 0x01;
+        std::fs::write(&bad_path, &bad).unwrap();
+        let o = import(&bad_path);
+        no_canary(&o);
+        match o.status.code() {
+            Some(1) => refused += 1,
+            Some(0) => assert_eq!(text(&o.stdout), text(&control.stdout), "byte {i}"),
+            other => panic!("byte {i}: exit {other:?}"),
+        }
+    }
+    assert!(refused * 2 > tried, "only {refused} of {tried} refused");
+    assert_eq!(text(&b.cmd(&["list"], "").stdout).trim(), "");
+}
+
+/// One byte changed across a delivery manifest: `deliver plan` either refuses (exit 1) or
+/// plans (exit 0); a refusal is a typed error and the output holds no value.
+#[test]
+fn flipped_byte_in_a_manifest_is_refused_with_exit_1_or_planned() {
+    let r = Run::new();
+    assert!(r.cmd(&["init"], "").status.success());
+    assert!(r.cmd(&["put", NAME], VALUE).status.success());
+    let dir = r._dir.path().to_path_buf();
+    let body = serde_json::json!({"placements": [
+        {"name": NAME, "file": dir.join("out.secret")},
+        {"name": NAME, "env_file": dir.join("app.env"), "var": "DB_URL"}
+    ]})
+    .to_string();
+    let good = body.into_bytes();
+    let manifest = dir.join("m.json");
+    std::fs::write(&manifest, &good).unwrap();
+    assert!(
+        r.cmd(&["deliver", "plan", manifest.to_str().unwrap()], "")
+            .status
+            .success()
+    );
+
+    let bad_path = dir.join("bad.json");
+    let mut refused = 0;
+    for i in (0..good.len()).step_by(STRIDE).chain([good.len() - 1]) {
+        let mut bad = good.clone();
+        bad[i] ^= 0x01;
+        std::fs::write(&bad_path, &bad).unwrap();
+        let o = r.cmd(&["deliver", "plan", bad_path.to_str().unwrap()], "");
+        no_canary(&o);
+        match o.status.code() {
+            Some(1) => refused += 1,
+            Some(0) => {}
+            other => panic!("byte {i}: exit {other:?}"),
+        }
+        assert!(
+            !dir.join("out.secret").exists(),
+            "byte {i}: plan wrote a file"
+        );
+    }
+    assert!(
+        refused > 0,
+        "no flip was refused, so the loop tested nothing"
+    );
+}

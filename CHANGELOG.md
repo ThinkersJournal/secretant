@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.3.6] — tests and docs
+
+New tests: `tests/cli.rs` loosens a delivered file by hand and checks that `secretant deliver verify` prints `loose-permissions` (exit 1, no value) and that `apply` repairs it; `tests/flipped_bytes.rs` changes one byte at every position of a store file, and of a backup through `check_backup` and `restore`, and requires the change to be refused (a refused restore leaves no file) or to leave the contents as they were. CI now also runs the build and test job on macos-latest. The ROADMAP status and row 13 match what CI runs (`.github/workflows/ci.yml`).
+
 ## [0.3.5] — dependency update
 
 Takes configurant 0.15.0. SecretAnt reads configuration only through `Loader` and `Schema` in `tests/own_schema.rs`, so no call site changed; `cargo check --all-targets` and the `own_schema` tests pass.

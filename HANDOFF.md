@@ -4,7 +4,7 @@ Rewritten 2026-12-19 by the lane. Current state only; history is in git.
 
 ## State
 - Repo ThinkersJournal/secretant. Cluster PM pm-ants; [READY] to pm-assist cc pm-ants. Gate allocates versions: push none.
-- main 3c776eb (0.3.4, #74 merged 2026-12-19). crates.io max was 0.3.0 at last read; PM publishes daily, 0.3.3 may never appear. Mutation record complete for every file (docs/MUTATION-RECORD.md), CLI Cloudflare tests run through the test-only feature `test-base-url` (loopback-only guard, off by default).
+- main c3c64dd (0.3.5; #75 configurant 0.15.0 merged 2026-12-19; 0.3.4 not yet published at last read). crates.io max was 0.3.0 at last read; PM publishes daily, 0.3.3 may never appear. Mutation record complete for every file (docs/MUTATION-RECORD.md), CLI Cloudflare tests run through the test-only feature `test-base-url` (loopback-only guard, off by default).
 - Worktree secretant-wt-lane holds untracked .releaseant/ and supertool (ask before removing). Branch lane/secretant-d39 is open here, no changes. No other worktrees, no open PRs.
 - Public-wording rule (PM): no account of what a published version did wrongly; describe only new behaviour.
 
