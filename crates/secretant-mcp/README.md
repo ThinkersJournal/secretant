@@ -24,3 +24,19 @@ The agent face of SecretAnt. An agent reaches the store through four tools: `lis
 | `store-error` | The store could not be opened or read; the person who runs it must check it. |
 | `io` | The file could not be read or written. |
 | `bad-request` | Each placement needs a `name` and an absolute `path` (and a `var` for an environment file). |
+
+## Running it
+
+The crate is a workspace member of the SecretAnt repository and is not on crates.io, so build it from a checkout: `cargo build -p secretant-mcp --features stdio` (the server needs `stdio`; add `hello` on Windows for the approval prompt, `audit` for the hash-chained trail). The binary is `secretant-mcp` and speaks MCP over stdio only, with no network transport:
+
+    secretant-mcp --config host.json
+
+The person who owns the machine writes `host.json`; an agent never supplies it. Every key is required except `agent_unreadable`, and an unknown key is refused:
+
+    {"role": "deploy", "prefixes": ["APP_"], "store": "C:/ops/store.json",
+     "ledger": "C:/ops/ledger.json", "record": "C:/ops/record.log",
+     "roots": [{"path": "C:/run/app", "agent_unreadable": false}]}
+
+`prefixes` are the secret-name prefixes this role may see; `roots` are the only folders a placement may go into. The store is opened with the OS unlock (the Windows wrap), never a passphrase from an argument, the environment or this file, and the server exits at start if it cannot. Build it without `hello` and every `deliver` is refused with `denied`; `list_names`, `ledger_read` and `verify_placement` still work.
+
+`list_names` and `ledger_read` take no arguments. `verify_placement` and `deliver` take `{"placements": [{"name": "APP_TOKEN", "path": "C:/run/app/token"}]}`; add `"var"` for a placement into an environment file.
