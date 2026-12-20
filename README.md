@@ -114,7 +114,14 @@ Notes for a first run:
 
 ## Deleting an entry
 
-Deleting removes the entry from the store file, but earlier backups and export bundles still hold the value, restoring an older backup or importing an older bundle brings the entry back, and files already delivered to a target are not touched. `secretant delete NAME` asks you to type the name back (with no terminal, pass `--confirm NAME`), removes every version of the entry and prints `NAME deleted (last version N)`; it never prints a value. The store keeps a record of the name, its last version number and the time, never a value and never pruned, so a later `put` of the same name continues after that version and a version number is not reused for different data; `secretant list --deleted` prints those records. The previous generation `store.json.prev` still holds the entry until the next save overwrites it: add `--purge-previous` to remove that file too. After your first delete the store file says `format` 2 and older releases refuse it (they would otherwise drop the record on their next save); it goes back to format 1 when the last record is gone because that name was put again. In the library, `Store::delete` and `FileStore::deleted` / `FileStore::drop_previous` do the same; a `Store` that cannot delete returns `StoreError::Unsupported`.
+Deleting removes the entry from the store file, but earlier backups and export bundles still hold the value, restoring an older backup or importing an older bundle brings the entry back, and files already delivered to a target are not touched.
+
+- **The command.** `secretant delete NAME` asks you to type the name back (with no terminal on stdin and stderr, pass `--confirm NAME`), removes every stored version of the entry and prints `NAME deleted (last version N)`. It never prints a value.
+- **The previous generation.** Each save keeps the file as it was before as `store.json.prev`. After a delete that copy still holds the entry until a later save overwrites it. Pass `--purge-previous` to `delete` to remove that `.prev` file in the same command.
+- **What the store keeps.** A record of the name, its last version number and the time of the delete, never a value. The record is never pruned. `secretant list --deleted` prints the records.
+- **A later `put` of the same name** starts at the last version plus one and removes the record, so a version number is not reused for different data. Restoring an older backup replaces the whole store file, records included.
+- **Older releases.** After your first delete the store file says `format` 2, and a release from before delete (such as 0.3.5) stops at open with "the store file has a format this version cannot read" instead of opening it and dropping the record on its next save. The file goes back to `format` 1 when the last record is gone, which happens when that name is put again.
+- **In the library**, `Store::delete` deletes, `FileStore::deleted` lists the records and `FileStore::drop_previous` removes the `.prev` file; a `Store` that cannot delete returns `StoreError::Unsupported`.
 
 ## What is in it
 
