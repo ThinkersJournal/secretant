@@ -1036,3 +1036,61 @@ fn flipped_byte_in_a_manifest_is_refused_with_exit_1_or_planned() {
         "no flip was refused, so the loop tested nothing"
     );
 }
+
+#[test]
+fn delete_needs_the_name_typed_back_and_prints_no_value() {
+    let r = Run::new();
+    assert!(r.cmd(&["init"], "").status.success());
+    assert!(r.cmd(&["put", NAME], VALUE).status.success());
+    let before = std::fs::read(&r.store).unwrap();
+
+    // no terminal and no --confirm: refused, nothing changes
+    let none = r.cmd(&["delete", NAME], "");
+    assert_eq!(none.status.code(), Some(1));
+    no_canary(&none);
+    // a --confirm that is not the name: refused, nothing changes
+    let wrong = r.cmd(&["delete", NAME, "--confirm", "something-else"], "");
+    assert_eq!(wrong.status.code(), Some(1));
+    no_canary(&wrong);
+    // an unknown name: refused
+    let unknown = r.cmd(&["delete", "nope", "--confirm", "nope"], "");
+    assert_eq!(unknown.status.code(), Some(1));
+    assert_eq!(before, std::fs::read(&r.store).unwrap());
+    assert_eq!(text(&r.cmd(&["get", NAME], "").stdout), VALUE);
+
+    // the right name deletes it, and the output holds the name and the version only
+    let done = r.cmd(&["delete", NAME, "--confirm", NAME], "");
+    assert!(done.status.success(), "{}", text(&done.stderr));
+    no_canary(&done);
+    assert_eq!(
+        text(&done.stdout).trim(),
+        format!("{NAME} deleted (last version 1)")
+    );
+    assert_eq!(r.cmd(&["get", NAME], "").status.code(), Some(1));
+    assert_eq!(text(&r.cmd(&["list"], "").stdout).trim(), "");
+    let gone = r.cmd(&["list", "--deleted"], "");
+    assert!(text(&gone.stdout).starts_with(&format!("{NAME} deleted (last version 1, at ")));
+    no_canary(&gone);
+
+    // the entry is not in the store file or its previous generation after --purge-previous
+    assert!(r.cmd(&["put", "second"], "x").status.success());
+    let purge = r.cmd(
+        &[
+            "delete",
+            "second",
+            "--confirm",
+            "second",
+            "--purge-previous",
+        ],
+        "",
+    );
+    assert!(purge.status.success());
+    let mut prev = r.store.as_os_str().to_owned();
+    prev.push(".prev");
+    assert!(!std::path::Path::new(&prev).exists());
+    // a put of the deleted name continues after its last version
+    assert_eq!(
+        text(&r.cmd(&["put", NAME], VALUE).stdout).trim(),
+        "version 2"
+    );
+}

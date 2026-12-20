@@ -110,7 +110,11 @@ Notes for a first run:
 
   A program that stays running and reads secrets itself should read `docs/SERVICE-GUIDE.md` (it is in the crate package under `docs/`, and in the repository; docs.rs does not show it): how `SecretReader` sees later writes, the ways to unlock it without a person, and which error means what.
 
-`secretant --help` lists every command: `init put rotate get list run backup restore-test restore doctor export import deliver cloudflare`.
+`secretant --help` lists every command: `init put rotate get list delete run backup restore-test restore doctor export import deliver cloudflare`.
+
+## Deleting an entry
+
+Deleting removes the entry from the store file, but earlier backups and export bundles still hold the value, restoring an older backup or importing an older bundle brings the entry back, and files already delivered to a target are not touched. `secretant delete NAME` asks you to type the name back (with no terminal, pass `--confirm NAME`), removes every version of the entry and prints `NAME deleted (last version N)`; it never prints a value. The store keeps a record of the name, its last version number and the time, never a value and never pruned, so a later `put` of the same name continues after that version and a version number is not reused for different data; `secretant list --deleted` prints those records. The previous generation `store.json.prev` still holds the entry until the next save overwrites it: add `--purge-previous` to remove that file too. An older secretant (before this release) opens a store that has deleted names and ignores the record; if it then saves, the record is dropped, so after a delete use one version of secretant on the store. In the library, `Store::delete` and `FileStore::deleted` / `FileStore::drop_previous` do the same; a `Store` that cannot delete returns `StoreError::Unsupported`.
 
 ## What is in it
 

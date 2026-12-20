@@ -18,6 +18,8 @@ A UTF-8 JSON object:
 
 All binary values are lowercase hexadecimal. A reader refuses a `format` it does not know.
 
+**Deleted names.** After a delete the payload holds one more key, `"deleted": { "<name>": { "last_v": <number>, "at": <unix seconds> } }`: the last version a deleted entry had and when, never a value, never pruned. The key is left out while it is empty, so a store that never deleted anything is unchanged and `format` stays 1. A `put` of a deleted name continues at `last_v + 1` and removes its record. **A reader from before this key (0.3.5, run on 2026-12-20) opens such a store without error and ignores `deleted`; if it then saves, the record is dropped from the file and a later `put` of that name starts again at version 1.**
+
 ## Payload
 
 `ciphertext` is the XChaCha20-Poly1305 encryption (24-byte `nonce`, 16-byte tag at the end, associated data the ASCII bytes `secretant-1-data`) of a JSON

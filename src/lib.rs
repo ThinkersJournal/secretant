@@ -29,6 +29,6 @@ pub use maintain::{BackupSummary, Check, Finding, Level, backup, check_backup, d
 pub use read::{ReadConfig, ReadError, ReadUnlock, SecretReader};
 pub use store::{
     EntryInfo, FileStore, ImportConflict, ImportItem, ImportReport, Inspection, KdfParams,
-    OS_WRAP_SUPPORTED, Store, StoreError, Unlock,
+    OS_WRAP_SUPPORTED, Store, StoreError, Tombstone, Unlock,
 };
 pub use value::SecretValue;
