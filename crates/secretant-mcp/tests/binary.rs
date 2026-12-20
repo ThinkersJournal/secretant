@@ -217,3 +217,44 @@ fn a_build_without_hello_denies_every_delivery() {
     assert!(!target.exists(), "nothing was placed");
     assert!(!del.contains(CANARY));
 }
+
+/// The config names a store that does not exist, so a config that still reads stops at the store
+/// and the server never starts.
+const HOST: &str = r#"{"role":"r","prefixes":["p_"],"store":"no-such-store","ledger":"l.json","record":"rec.jsonl","roots":[]}"#;
+
+fn exit_code_with_config(bytes: &[u8]) -> (Option<i32>, String) {
+    let d = common::tempdir();
+    let cfg = d.path().join("h.json");
+    std::fs::write(&cfg, bytes).unwrap();
+    let o = Command::new(BIN)
+        .arg("--config")
+        .arg(&cfg)
+        .output()
+        .unwrap();
+    (
+        o.status.code(),
+        String::from_utf8_lossy(&o.stderr).into_owned(),
+    )
+}
+
+#[test]
+fn a_host_config_cut_short_anywhere_is_refused_with_exit_1_and_says_it_is_not_valid() {
+    for cut in (0..HOST.len()).step_by(6) {
+        let (code, err) = exit_code_with_config(&HOST.as_bytes()[..cut]);
+        assert_eq!(code, Some(1), "cut at {cut}");
+        assert!(
+            err.contains("the config file is not valid"),
+            "cut at {cut}: {err}"
+        );
+    }
+}
+
+#[test]
+fn a_host_config_with_one_byte_changed_exits_1_without_starting() {
+    for i in (0..HOST.len()).step_by(4) {
+        let mut b = HOST.as_bytes().to_vec();
+        b[i] ^= 0x01;
+        let (code, _) = exit_code_with_config(&b);
+        assert_eq!(code, Some(1), "byte {i}");
+    }
+}
