@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.3.7] — Added `Store::delete`
+
+A person can delete an entry: `secretant delete NAME` (the name typed back, or `--confirm NAME` with no terminal; `--purge-previous` also removes `store.json.prev`) removes every version and prints no value; `secretant list --deleted` prints the name, last version and time that the store keeps in place of it. `Store::delete` is a default method returning `StoreError::Unsupported`, so existing `Store` implementations are unchanged; `FileStore` implements it and adds `deleted()` and `drop_previous()`. A later `put` of a deleted name continues after its last version, so a version number is never reused; an import of a deleted name adds one new version after it. While a deleted name is recorded the file says `format` 2 and a reader from before this release refuses it (it goes back to format 1 when the last record is gone); a store that never deleted stays format 1 (`docs/FORMAT.md`, `UPGRADING.md`). `secretant-mcp` has no delete tool. Tests: `tests/delete.rs`, `tests/cli.rs`, `tests/flipped_bytes.rs`; the design is `docs/DESIGN-DELETE.md`. `secretant-mcp` also takes auditant 0.5.0 and its README says how to build, configure and call it.
+
 ## [0.3.6] — tests and docs
 
 New tests: `tests/cli.rs` loosens a delivered file by hand and checks that `secretant deliver verify` prints `loose-permissions` (exit 1, no value) and that `apply` repairs it; `tests/flipped_bytes.rs` changes one byte at every position of a store file, and of a backup through `check_backup` and `restore`, and requires the change to be refused (a refused restore leaves no file) or to leave the contents as they were. CI now also runs the build and test job on macos-latest. The ROADMAP status and row 13 match what CI runs (`.github/workflows/ci.yml`).
