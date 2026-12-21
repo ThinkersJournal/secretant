@@ -200,6 +200,6 @@ A second run of the survivors' functions (`--re`, `--features cloudflare`, over 
 
 Missed, by function:
 
-- `FileStore::drop_previous`, match guard `e.kind() == NotFound` replaced with `true`: a `.prev` that could not be removed was reported as success. Now covered by `dropping_the_previous_generation_reports_a_file_that_cannot_be_removed` (`tests/delete.rs`; passes). The rerun of `drop_previous` is queued and its count is not yet here.
+- `FileStore::drop_previous`, match guard `e.kind() == NotFound` replaced with `true`: a `.prev` that could not be removed was reported as success. Now covered by `dropping_the_previous_generation_reports_a_file_that_cannot_be_removed` (`tests/delete.rs`; passes). Rerun on `FileStore::drop_previous` alone (`--re 'FileStore::drop_previous'`, `--test delete`): 4 mutants, 4 caught, 0 missed (the `NotFound` guard replaced with `true` is now caught).
 - `FileStore::save`, the same guard on the read of the live file: equivalent. With the guard true the read error is ignored, and the rename that follows fails with the same `Io`.
 - `loopback_http_url`, `||` replaced with `&&` at `src/main.rs:388` (the `authority.is_empty() || authority.contains(['@', '\\', ' '])` refusal): equivalent for every input. An empty authority is refused by the host check and one with `@`, a backslash or a space by the host, port or bracket checks that follow, so the early refusal is a second layer that no input can tell apart from the later ones.
