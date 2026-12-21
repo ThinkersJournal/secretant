@@ -114,10 +114,12 @@ Notes for a first run:
 
 ## Backups and bundles
 
+Every command here takes the same `--store PATH` and unlock flag as `put` and `get` (for example `--passphrase-env`, with no name after it). `backup` is the one that needs no unlock; `restore-test`, `restore`, `export` and `import` do, and without an unlock flag and no terminal they stop with `no terminal to ask on`. With no `--store`, a command uses the per-user default store (`SECRETANT_STORE`, else the per-user folder).
+
 - `secretant backup DEST` copies the store file (still encrypted; it needs no unlock) and prints `backup written`. `secretant restore-test DEST` opens it, decrypts every version and prints `backup opens: 2 entries, 2 versions` (your counts).
 - `secretant restore BACKUP` puts a backup in place of the store; where a store already exists it refuses (`a store already exists at that path`) unless you pass `--replace`, which keeps the old file as `.prev`. The restored file is the backup as it was, so an entry deleted since then is back and the deleted records are those the backup had.
-- `secretant export BUNDLE --bundle-passphrase-stdin` writes every entry to a new store file under its own passphrase (read from standard input) and prints `exported N entries`.
-- `secretant import BUNDLE` shows what it would do (`new`, `exists`) and writes nothing; add `--apply` to do it. When a name in the bundle already exists, `--apply` needs `--conflict keep` or `--conflict replace`, or it refuses and changes nothing. A name that was deleted comes back as one new version after its last one (`b` deleted at version 1 returns as version 2), and its deleted record is removed. Import never deletes anything.
+- `secretant export BUNDLE --bundle-passphrase-stdin` writes every entry to a new store file under its own passphrase (the first line of standard input) and prints `exported N entries`; like any store file it keeps a `.prev` beside it when written again.
+- `secretant import BUNDLE --bundle-passphrase-stdin` (the same bundle passphrase, on standard input) prints what it would do, one line per name (`new    b (1 versions)`, `exists a (1 versions)`), and writes nothing; add `--apply` to do it. When a name in the bundle already exists, `--apply` needs `--conflict keep` or `--conflict replace`, or it refuses and changes nothing. A name that was deleted comes back as one new version after its last one (`b` deleted at version 1 returns as version 2), and its deleted record is removed. Import never deletes anything.
 
 ## Deleting an entry
 
