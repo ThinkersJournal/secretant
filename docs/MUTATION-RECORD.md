@@ -188,3 +188,18 @@ Survivors, by cause, and what covers them now:
 - `base64_standard` `|` to `^` at `secrets_step.rs:277` and `:278` (2): equivalent. The three shifted parts occupy disjoint bits, so `|` and `^` give the same result for every input; no test can tell them apart.
 
 A second run of the survivors' functions (`--re`, `--features cloudflare`, over the five files, `--lib` and the integration tests) found 34 mutants: 24 caught, 7 unviable, 3 missed, all in `Terminal::secret` (the binary's module, outside `--lib`). A third run, `--file src/prompt.rs --re 'has_terminal|Terminal' -- --bin secretant`: 5 mutants, 2 caught, 1 unviable, 2 timeouts (`delete !` in `Terminal::secret` and `has_terminal` returning `true` make the real prompt wait for typed input, which the 600 s limit ends; counted as detected, not as caught by an assertion). Missed after all runs: 0 apart from the two equivalent `base64_standard` mutants.
+
+## Functions changed since 1c00d20, and the delete functions (2026-12-21, from main 4d50c24 code)
+
+`cargo mutants -p secretant --no-shuffle --jobs 1 --timeout 600`, through the build slot, a clean tracked tree.
+
+| Run | Mutants | Caught | Missed | Unviable |
+|---|---|---|---|---|
+| `src/store.rs`, `--re 'FileStore::(delete\|next_version\|deleted\|drop_previous\|apply_import\|save\|put\|put_many)\|Store::delete'`, tests `--lib --test delete --test flipped_bytes` | 39 | 35 | 2 | 2 |
+| `src/main.rs`, `--re 'api_base\|loopback_http_url\|has_terminal'`, `--features test-base-url`, `--bin secretant` | 13 | 10 | 1 | 2 |
+
+Missed, by function:
+
+- `FileStore::drop_previous`, match guard `e.kind() == NotFound` replaced with `true`: a `.prev` that could not be removed was reported as success. Now covered by `dropping_the_previous_generation_reports_a_file_that_cannot_be_removed` (`tests/delete.rs`; passes). The rerun of `drop_previous` is queued and its count is not yet here.
+- `FileStore::save`, the same guard on the read of the live file: equivalent. With the guard true the read error is ignored, and the rename that follows fails with the same `Io`.
+- `loopback_http_url`, `||` replaced with `&&` at `src/main.rs:388` (the `authority.is_empty() || authority.contains(['@', '\\', ' '])` refusal): equivalent for every input. An empty authority is refused by the host check and one with `@`, a backslash or a space by the host, port or bracket checks that follow, so the early refusal is a second layer that no input can tell apart from the later ones.
