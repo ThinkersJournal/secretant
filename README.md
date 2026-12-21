@@ -112,6 +112,13 @@ Notes for a first run:
 
 `secretant --help` lists every command: `init put rotate get list delete run backup restore-test restore doctor export import deliver cloudflare`.
 
+## Backups and bundles
+
+- `secretant backup DEST` copies the store file (still encrypted; it needs no unlock) and prints `backup written`. `secretant restore-test DEST` opens it, decrypts every version and prints `backup opens: 2 entries, 2 versions` (your counts).
+- `secretant restore BACKUP` puts a backup in place of the store; where a store already exists it refuses (`a store already exists at that path`) unless you pass `--replace`, which keeps the old file as `.prev`. The restored file is the backup as it was, so an entry deleted since then is back and the deleted records are those the backup had.
+- `secretant export BUNDLE --bundle-passphrase-stdin` writes every entry to a new store file under its own passphrase (read from standard input) and prints `exported N entries`.
+- `secretant import BUNDLE` shows what it would do (`new`, `exists`) and writes nothing; add `--apply` to do it. When a name in the bundle already exists, `--apply` needs `--conflict keep` or `--conflict replace`, or it refuses and changes nothing. A name that was deleted comes back as one new version after its last one (`b` deleted at version 1 returns as version 2), and its deleted record is removed. Import never deletes anything.
+
 ## Deleting an entry
 
 Deleting removes the entry from the store file, but earlier backups and export bundles still hold the value, restoring an older backup or importing an older bundle brings the entry back, and files already delivered to a target are not touched.
