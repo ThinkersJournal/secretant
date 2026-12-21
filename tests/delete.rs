@@ -203,3 +203,15 @@ fn the_file_says_format_2_only_while_a_deleted_name_is_recorded() {
         Some(StoreError::UnsupportedFormat)
     );
 }
+
+#[test]
+fn dropping_the_previous_generation_reports_a_file_that_cannot_be_removed() {
+    let dir = tempfile::tempdir().unwrap();
+    let (path, pw) = made(&dir);
+    let s = FileStore::open(&path, &pw).unwrap();
+    // Nothing there: fine.
+    assert_eq!(s.drop_previous(), Ok(()));
+    // A directory in its place cannot be removed as a file: an Io error, not a silent success.
+    fs::create_dir(prev(&path)).unwrap();
+    assert_eq!(s.drop_previous(), Err(StoreError::Io));
+}
