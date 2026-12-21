@@ -110,8 +110,22 @@ enum Cmd {
         #[arg(long)]
         version: Option<u32>,
     },
-    /// Print the names
-    List,
+    /// Print the names (with `--deleted`: the names that were deleted, with the last version and time)
+    List {
+        /// Print the deleted names instead
+        #[arg(long)]
+        deleted: bool,
+    },
+    /// Delete NAME with all its versions (a person only; the name is typed back to confirm)
+    Delete {
+        name: String,
+        /// The name again, for a call with no terminal to type it on
+        #[arg(long)]
+        confirm: Option<String>,
+        /// Also remove the previous generation (`<store>.prev`), which still holds the entry
+        #[arg(long)]
+        purge_previous: bool,
+    },
     /// Run a command with each NAME as an environment variable
     Run {
         /// NAME or NAME,NAME
@@ -602,11 +616,53 @@ fn go(cli: Cli, ask: &mut dyn Ask) -> Result<ExitCode, Fail> {
                 .map_err(|_| Fail::Store(StoreError::Io))?;
             Ok(ExitCode::SUCCESS)
         }
-        Cmd::List => {
+        Cmd::List { deleted } => {
             let s = open(&path, &how, &mut input, ask)?;
-            for n in s.list() {
-                println!("{n}");
+            if deleted {
+                for t in s.deleted() {
+                    println!(
+                        "{} deleted (last version {}, at {})",
+                        t.name, t.last_version, t.at
+                    );
+                }
+            } else {
+                for n in s.list() {
+                    println!("{n}");
+                }
             }
+            Ok(ExitCode::SUCCESS)
+        }
+        Cmd::Delete {
+            name,
+            confirm,
+            purge_previous,
+        } => {
+            let mut s = open(&path, &how, &mut input, ask)?;
+            s.describe(&name)?;
+            let typed = match confirm {
+                Some(c) => c,
+                None if std::io::IsTerminal::is_terminal(&std::io::stdin()) => {
+                    let t = ask
+                        .secret("Type the name to delete it: ")
+                        .map_err(ask_fail)?;
+                    String::from_utf8_lossy(t.expose()).into_owned()
+                }
+                None => {
+                    return Err(Fail::Text(
+                        "no terminal to confirm on: pass --confirm with the name; nothing was deleted",
+                    ));
+                }
+            };
+            if typed != name {
+                return Err(Fail::Text(
+                    "the name typed does not match; nothing was deleted",
+                ));
+            }
+            let last = s.delete(&name)?;
+            if purge_previous {
+                s.drop_previous()?;
+            }
+            println!("{name} deleted (last version {last})");
             Ok(ExitCode::SUCCESS)
         }
         Cmd::Backup { dest } => {

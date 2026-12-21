@@ -282,3 +282,39 @@ fn an_address_that_is_not_localhost_is_refused_and_nothing_is_sent() {
         "no request may leave when the address is refused"
     );
 }
+
+/// A closed localhost port: if a changed manifest still reads, the command fails to connect here
+/// and never reaches the real API.
+const DEAD_API: &str = "http://127.0.0.1:9/client/v4";
+
+#[test]
+fn a_manifest_cut_short_anywhere_is_refused_with_exit_1_and_names_the_manifest() {
+    let r = rig();
+    let good = std::fs::read(&r.manifest).unwrap();
+    // Every proper prefix of this one-line object is invalid JSON.
+    for cut in (0..good.len()).step_by(7) {
+        std::fs::write(&r.manifest, &good[..cut]).unwrap();
+        let o = r.run(Some(DEAD_API), "plan");
+        assert_eq!(o.status.code(), Some(1), "cut at {cut}");
+        assert!(text(&o.stderr).contains("manifest"), "cut at {cut}");
+        no_canary(&o);
+    }
+}
+
+#[test]
+fn a_manifest_with_one_byte_changed_is_refused_or_planned_and_prints_no_canary() {
+    let r = rig();
+    let good = std::fs::read(&r.manifest).unwrap();
+    for i in (0..good.len()).step_by(5) {
+        let mut b = good.clone();
+        b[i] ^= 0x01;
+        std::fs::write(&r.manifest, &b).unwrap();
+        let o = r.run(Some(DEAD_API), "plan");
+        assert!(
+            matches!(o.status.code(), Some(0) | Some(1)),
+            "byte {i}: {:?}",
+            o.status.code()
+        );
+        no_canary(&o);
+    }
+}

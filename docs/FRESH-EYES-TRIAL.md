@@ -83,3 +83,33 @@
 **Method.** A fresh Sonnet agent, the registry README of 0.3.5 only. **Blocked:** its two cargo builds (`cargo add` project and `cargo install secretant --version 0.3.5`) waited over 25 minutes in the build-slot queue without starting, so no task (library, command line, `deliver`, a protection claim) produced a result. The 0.3.5 publish itself was read: crates.io max stable 0.3.5 (updated 2026-12-20T04:15Z), tag `v0.3.5` on c3c64dd, docs.rs `doc_status` true. **To repeat** when a slot is free.
 
 From reading alone (unverified): the library example needs a hidden `fn main` wrapper, and `cargo add secretant` is written without a version.
+
+## `crates/secretant-mcp/README.md`, second attempt (2026-12-20, main c3c64dd): reading only
+
+**Method.** A fresh Sonnet agent, that README only, build through the build slot. **Blocked again:** it waited about 100 minutes for a slot and never built, so no run happened. What it could judge by reading, after the "Running it" section existed: the build command, binary name and `--config` flag were enough (task 1 worked from the README alone). Gaps it named: how to create the store the config points at; how the OS unlock is set up; no sample `initialize`, `tools/list` or `tools/call` lines or framing; what `agent_unreadable` means; where `status` and `hint` sit in a result; and `denied` reads as a person's choice although a build without `hello` also gives it. A canary check was not tried (a placement needs a person to approve it).
+
+**Fixed in the README (next PR):** the store must exist with the OS wrap (`secretant --store ... init --add-os`); the ledger and record are created if missing; stdio framing is newline-delimited JSON-RPC; no non-interactive approval; the `denied` row names the missing `hello` build. **Not fixed:** a sample result, and what `agent_unreadable` does (needs the code owner's wording). **Repeat needed** when a slot is free.
+
+## Registry repeat: secretant 0.3.5 from crates.io (2026-12-20, second attempt)
+
+**Method.** A fresh Sonnet agent, the registry README of 0.3.5 only, `cargo install secretant --version 0.3.5` (a slot came at once, 1 min 30 s). **Task 1 (library) not run:** its `cargo init` waited about 90 minutes for a slot; the README example was read only and looked complete.
+
+| Task | Outcome |
+|---|---|
+| Command line | Worked as written: `init`, `put`, `list`, `get`, `run` (with `MSYS_NO_PATHCONV=1`, as the README says). |
+| `deliver` | Worked first time with native paths and an existing parent directory: plan, apply (`placed version 1`), verify (`in-sync`), a second plan `unchanged`, and after a hand edit `drifted`, exit 1, as documented. |
+| Protection claims | Held: a value given as an argument was refused (`wrong usage`, exit 2) without echo; 0 canary hits in the store, its `.prev` and the ledger; the canary appeared only in the delivered file. Owner-only permissions were not checked by the agent. |
+
+**Not stated in the README (agent's list):** `put` prints `version 1`; `get` prints no trailing newline; where `--passphrase-env` goes (before the subcommand worked; after it not tried); whether a manifest path may be relative; what `apply` does when the target exists with other content; whether `plan` and `apply` exit non-zero for `blocked`. **Nothing wrong or misleading found.**
+
+## README "Deleting an entry" (2026-12-20, branch lane/secretant-d40)
+
+**Method.** A fresh Sonnet agent, that one README section only, no commands. **Understood correctly:** where the value can still be found (earlier backups, export bundles, delivered files, and `store.json.prev` until overwritten), that a restore or an import of older data brings the entry back, what the store keeps about a deleted name, the format 2 rule and the way back to format 1, and that the command prints no value.
+**Unclear, as the agent quoted it:** one comma-spliced opening sentence; "the time" (of what); "never pruned" (what); whether `--purge-previous` belongs to `delete`; "generation" and "the next save"; what "refuse" looks like and which releases are "older"; "no terminal"; what "do the same" covers in the library note.
+**Changed:** the section is now a short list (command, previous generation, what the store keeps, a later `put`, older releases, library). The opening sentence is unchanged word for word, as ruled. `--purge-previous` is said to be a flag of `delete`; the time is the time of the delete; "refuse" quotes the message 0.3.5 prints; the library line names each function. **Not stated by the agent's reading and still open:** what `delete` prints with `--purge-previous` or on a mismatch.
+
+## `crates/secretant-mcp/README.md`, run from the checkout (2026-12-20, branch lane/secretant-d40)
+
+**Method.** A fresh Sonnet agent, that README only, build through the slot, Windows, no `hello` build (so no approval could be answered). **Worked as written:** the build; `list_names` over stdio; `bad-path` for a `..` path; `deliver` answering `denied` with the build without `hello`, nothing written, record `asked` then `denied`.
+**Failed or wrong, found by the run:** (1) the README's own `host.json` example had `"agent_unreadable": false`, and with it every placement answered `path-not-allowed`; a root is usable only with `true`. (2) `init --add-os` without a terminal needs `--passphrase-stdin`. (3) The sample result showed `no-such-name` from a missing name; `verify_placement` answers `unreadable` and `deliver` asks the person first. (4) `ledger_read`'s shape and an empty `placements` list were not described. (5) The `denied` hint says only that the person declined, so an agent cannot tell a build without `hello`.
+**Changed:** the example, the `agent_unreadable` sentence, the `init` command, the sample (now a `missing` row), the `unreadable`, `no-such-name` and `path-not-allowed` rows, and the `ledger_read` shape. **Not changed:** the `denied` hint text (a code change). **Not run:** `placed`, `in-sync`, `store-error`, `io`, `{"error": ...}` and "Delivering twice" (they need a `hello` build and an approval from a person), so that section is written from the code only.

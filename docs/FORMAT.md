@@ -1,4 +1,4 @@
-# The store and export-bundle file format (format 1)
+# The store and export-bundle file format (format 1; format 2 while a deleted name is recorded)
 
 `docs/DESIGN.md` section 9.5 promises the bundle format is documented so a person is never locked in. This is that document, written from `src/store.rs`
 at the commit that adds it. An export bundle is **a store file** with one passphrase wrap: there is one format.
@@ -17,6 +17,8 @@ A UTF-8 JSON object:
 ```
 
 All binary values are lowercase hexadecimal. A reader refuses a `format` it does not know.
+
+**Deleted names.** After a delete the payload holds one more key, `"deleted": { "<name>": { "last_v": <number>, "at": <unix seconds> } }`: the last version a deleted entry had and when, never a value, never pruned. **While that map is not empty the file says `"format": 2`; a store that never deleted anything, or whose last record is gone, says `"format": 1` and is byte-for-byte what it was.** A `put` of a deleted name continues at `last_v + 1` and removes its record; when the last record goes the next save writes format 1 again. A reader from before deletion (0.3.5, run on 2026-12-20) refuses a format 2 file as an unknown format instead of opening it and dropping the record; a reader from this release accepts 1 and 2.
 
 ## Payload
 

@@ -28,6 +28,9 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use zeroize::Zeroizing;
 
 const FORMAT: u32 = 1;
+/// Written only while the payload holds a record of a deleted name, so a reader from before deletion
+/// refuses the file instead of ignoring the record and dropping it on its next save.
+const FORMAT_DELETED: u32 = 2;
 const AAD_DATA: &[u8] = b"secretant-1-data";
 const AAD_WRAP: &[u8] = b"secretant-1-wrap";
 const KEY_LEN: usize = 32;
@@ -71,6 +74,8 @@ pub enum StoreError {
     /// The store file was changed by something else since this handle read or wrote it, so this handle's
     /// copy is out of date. Nothing was written; open the store again and repeat the change.
     Changed,
+    /// This kind of store cannot do what was asked (a `Store` that has no delete).
+    Unsupported,
 }
 
 impl fmt::Display for StoreError {
@@ -95,6 +100,7 @@ impl fmt::Display for StoreError {
             StoreError::BadName => "the name is empty or contains a control character; use printable characters",
             StoreError::Io => "a file operation failed; check the path and its permissions",
             StoreError::Changed => "the store file was changed by another program since it was opened; open it again and repeat the change",
+            StoreError::Unsupported => "this store does not support that operation",
         })
     }
 }
@@ -133,6 +139,13 @@ pub trait Store {
     fn list(&self) -> Vec<String>;
     /// Non-secret facts about `name`.
     fn describe(&self, name: &str) -> Result<EntryInfo, StoreError>;
+    /// Remove the entry `name` with all its versions and return the last version number it had. The
+    /// number is kept (with no value) so a later `put` of the name continues after it. A store that cannot
+    /// delete returns [`StoreError::Unsupported`] (the default).
+    fn delete(&mut self, name: &str) -> Result<u32, StoreError> {
+        let _ = name;
+        Err(StoreError::Unsupported)
+    }
 }
 
 /// What to do with a name that is in both the store and an import.
@@ -272,6 +285,27 @@ struct Version {
 #[derive(Serialize, Deserialize, Default)]
 struct Contents {
     entries: BTreeMap<String, Vec<Version>>,
+    /// Names that were deleted: the last version number and when. No value. Never pruned. Left out of the
+    /// file while empty, so a store that never deleted anything is byte-for-byte what it was.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    deleted: BTreeMap<String, Gone>,
+}
+
+#[derive(Clone, Copy, Serialize, Deserialize)]
+struct Gone {
+    last_v: u32,
+    at: u64,
+}
+
+/// A deleted entry: its name, the last version it had and when it was deleted. Never a value.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Tombstone {
+    /// The name that was deleted.
+    pub name: String,
+    /// The last version number the entry had; a later `put` of the name continues after it.
+    pub last_version: u32,
+    /// When it was deleted, in seconds since the Unix epoch.
+    pub at: u64,
 }
 
 // ---- file (what is on disk) ----
@@ -563,7 +597,7 @@ impl FileStore {
             Err(_) => return Err(StoreError::Io),
         };
         let image: FileImage = serde_json::from_slice(&bytes).map_err(|_| StoreError::Corrupt)?;
-        if image.format != FORMAT {
+        if image.format != FORMAT && image.format != FORMAT_DELETED {
             return Err(StoreError::UnsupportedFormat);
         }
         let mut data_key: Option<Zeroizing<[u8; KEY_LEN]>> = None;
@@ -709,10 +743,12 @@ impl FileStore {
             check_name(name)?;
         }
         let at = now_unix();
+        let gone = self.payload.deleted.clone();
         let mut done: Vec<(String, u32)> = Vec::new();
         for (name, value, meta) in items {
+            let v = self.next_version(&name);
+            self.payload.deleted.remove(&name);
             let list = self.payload.entries.entry(name.clone()).or_default();
-            let v = list.last().map_or(1, |l| l.v + 1);
             list.push(Version {
                 v,
                 at,
@@ -730,6 +766,7 @@ impl FileStore {
                     }
                 }
             }
+            self.payload.deleted = gone;
             return Err(e);
         }
         Ok(done.into_iter().map(|(_, v)| v).collect())
@@ -752,7 +789,7 @@ impl FileStore {
             Err(_) => return Err(StoreError::Io),
         };
         let image: FileImage = serde_json::from_slice(&bytes).map_err(|_| StoreError::Corrupt)?;
-        if image.format != FORMAT {
+        if image.format != FORMAT && image.format != FORMAT_DELETED {
             return Err(StoreError::UnsupportedFormat);
         }
         if from_hex(&image.nonce).is_none() || from_hex(&image.ciphertext).is_none() {
@@ -854,9 +891,27 @@ impl FileStore {
                 (n.clone(), copy)
             })
             .collect();
+        let gone = self.payload.deleted.clone();
         let mut report = ImportReport::default();
         for (name, list) in &src.payload.entries {
             check_name(name)?;
+            // A name that was deleted here comes back as ONE new version after the last it had, so a
+            // version number is never reused for different data.
+            if !self.payload.entries.contains_key(name)
+                && let (Some(g), Some(latest)) = (self.payload.deleted.remove(name), list.last())
+            {
+                self.payload.entries.insert(
+                    name.clone(),
+                    vec![Version {
+                        v: g.last_v + 1,
+                        at: now_unix(),
+                        value: latest.value.clone(),
+                        meta: latest.meta.clone(),
+                    }],
+                );
+                report.added += 1;
+                continue;
+            }
             match self.payload.entries.get_mut(name) {
                 None => {
                     let copy = list
@@ -888,6 +943,7 @@ impl FileStore {
         if let Err(e) = self.save() {
             // Keep memory and disk the same.
             self.payload.entries = backup;
+            self.payload.deleted = gone;
             return Err(e);
         }
         Ok(report)
@@ -917,7 +973,11 @@ impl FileStore {
         let sealed = seal(self.data_key.as_ref(), &nonce, AAD_DATA, &plain)?;
         let wraps = self.wraps.clone();
         let image = FileImage {
-            format: FORMAT,
+            format: if self.payload.deleted.is_empty() {
+                FORMAT
+            } else {
+                FORMAT_DELETED
+            },
             wraps,
             nonce: to_hex(&nonce),
             ciphertext: to_hex(&sealed),
@@ -957,6 +1017,41 @@ impl FileStore {
             Ok(())
         } else {
             Err(StoreError::Changed)
+        }
+    }
+
+    /// The version number the next `put` of `name` gets: after the entry's last version, or after the last
+    /// version a deleted entry of that name had, or 1.
+    fn next_version(&self, name: &str) -> u32 {
+        match self.payload.entries.get(name).and_then(|l| l.last()) {
+            Some(last) => last.v + 1,
+            None => self.payload.deleted.get(name).map_or(1, |g| g.last_v + 1),
+        }
+    }
+
+    /// The names that were deleted, with the last version each had and when. Never a value; tombstones are
+    /// never pruned.
+    #[must_use]
+    pub fn deleted(&self) -> Vec<Tombstone> {
+        self.payload
+            .deleted
+            .iter()
+            .map(|(name, g)| Tombstone {
+                name: name.clone(),
+                last_version: g.last_v,
+                at: g.at,
+            })
+            .collect()
+    }
+
+    /// Remove the previous generation (`<path>.prev`), which still holds the entries as they were before
+    /// the last save. A missing file is not an error. Run after a [`Store::delete`] to take the deleted value
+    /// out of the last place it remains in this store's own files.
+    pub fn drop_previous(&self) -> Result<(), StoreError> {
+        match fs::remove_file(sibling(&self.path, "prev")) {
+            Ok(()) => Ok(()),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
+            Err(_) => Err(StoreError::Io),
         }
     }
 
@@ -1303,8 +1398,9 @@ impl Store for FileStore {
         metadata: BTreeMap<String, String>,
     ) -> Result<u32, StoreError> {
         check_name(name)?;
+        let v = self.next_version(name);
+        let gone = self.payload.deleted.remove(name);
         let list = self.payload.entries.entry(name.to_string()).or_default();
-        let v = list.last().map_or(1, |l| l.v + 1);
         list.push(Version {
             v,
             at: now_unix(),
@@ -1319,6 +1415,9 @@ impl Store for FileStore {
                 if list.is_empty() {
                     self.payload.entries.remove(name);
                 }
+            }
+            if let Some(g) = gone {
+                self.payload.deleted.insert(name.to_string(), g);
             }
             return Err(e);
         }
@@ -1341,6 +1440,29 @@ impl Store for FileStore {
 
     fn list(&self) -> Vec<String> {
         self.payload.entries.keys().cloned().collect()
+    }
+
+    fn delete(&mut self, name: &str) -> Result<u32, StoreError> {
+        let removed = self
+            .payload
+            .entries
+            .remove(name)
+            .ok_or(StoreError::NotFound)?;
+        let last_v = removed.last().map_or(0, |l| l.v);
+        self.payload.deleted.insert(
+            name.to_string(),
+            Gone {
+                last_v,
+                at: now_unix(),
+            },
+        );
+        if let Err(e) = self.save() {
+            // Keep memory and disk the same: put the entry back.
+            self.payload.deleted.remove(name);
+            self.payload.entries.insert(name.to_string(), removed);
+            return Err(e);
+        }
+        Ok(last_v)
     }
 
     fn describe(&self, name: &str) -> Result<EntryInfo, StoreError> {

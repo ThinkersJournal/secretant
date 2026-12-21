@@ -59,6 +59,26 @@ fn flipped_byte_in_a_store_file_is_refused_with_a_typed_error_or_leaves_the_cont
 }
 
 #[test]
+fn flipped_byte_in_a_store_with_a_deleted_name_is_refused_or_leaves_the_contents() {
+    let dir = tempfile::tempdir().unwrap();
+    let (path, pw) = made(&dir);
+    let mut s = FileStore::open(&path, &pw).unwrap();
+    s.put("gone", sv("x"), BTreeMap::new()).unwrap();
+    s.delete("gone").unwrap();
+    let good = fs::read(&path).unwrap();
+    let bad_path = dir.path().join("bad.secretant");
+    for i in 0..good.len() {
+        let mut bad = good.clone();
+        bad[i] ^= 0x01;
+        fs::write(&bad_path, &bad).unwrap();
+        if let Ok(s) = FileStore::open(&bad_path, &pw) {
+            assert_eq!(s.get("db").unwrap().expose(), VALUE.as_bytes(), "byte {i}");
+            assert_eq!(s.deleted().len(), 1, "byte {i} changed the deleted record");
+        }
+    }
+}
+
+#[test]
 fn flipped_byte_in_a_backup_is_refused_with_a_typed_error_or_leaves_the_contents() {
     let dir = tempfile::tempdir().unwrap();
     let (path, pw) = made(&dir);

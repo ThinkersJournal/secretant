@@ -110,7 +110,18 @@ Notes for a first run:
 
   A program that stays running and reads secrets itself should read `docs/SERVICE-GUIDE.md` (it is in the crate package under `docs/`, and in the repository; docs.rs does not show it): how `SecretReader` sees later writes, the ways to unlock it without a person, and which error means what.
 
-`secretant --help` lists every command: `init put rotate get list run backup restore-test restore doctor export import deliver cloudflare`.
+`secretant --help` lists every command: `init put rotate get list delete run backup restore-test restore doctor export import deliver cloudflare`.
+
+## Deleting an entry
+
+Deleting removes the entry from the store file, but earlier backups and export bundles still hold the value, restoring an older backup or importing an older bundle brings the entry back, and files already delivered to a target are not touched.
+
+- **The command.** `secretant delete NAME` asks you to type the name back (with no terminal on stdin and stderr, pass `--confirm NAME`), removes every stored version of the entry and prints `NAME deleted (last version N)`. It never prints a value.
+- **The previous generation.** Each save keeps the file as it was before as `store.json.prev`. After a delete that copy still holds the entry until a later save overwrites it. Pass `--purge-previous` to `delete` to remove that `.prev` file in the same command.
+- **What the store keeps.** A record of the name, its last version number and the time of the delete, never a value. The record is never pruned. `secretant list --deleted` prints the records.
+- **A later `put` of the same name** starts at the last version plus one and removes the record, so a version number is not reused for different data. Restoring an older backup replaces the whole store file, records included.
+- **Older releases.** After your first delete the store file says `format` 2, and a release from before delete (such as 0.3.5) stops at open with "the store file has a format this version cannot read" instead of opening it and dropping the record on its next save. The file goes back to `format` 1 when the last record is gone, which happens when that name is put again.
+- **In the library**, `Store::delete` deletes, `FileStore::deleted` lists the records and `FileStore::drop_previous` removes the `.prev` file; a `Store` that cannot delete returns `StoreError::Unsupported`.
 
 ## What is in it
 
