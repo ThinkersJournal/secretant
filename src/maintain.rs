@@ -51,7 +51,10 @@ pub fn check_backup(path: &Path, unlock: Unlock<'_>) -> Result<BackupSummary, St
         let info = s.describe(&name)?;
         // Read every version: a value that does not decrypt is an error now,
         // not at the next emergency.
-        for v in 1..=info.latest {
+        // The kept versions run unbroken up to the latest. They start above 1 when
+        // the name was deleted and then stored again.
+        let first = info.latest.saturating_sub(info.versions.saturating_sub(1));
+        for v in first..=info.latest {
             s.get_version(&name, v)?;
         }
         summary.entries += 1;

@@ -215,3 +215,125 @@ fn dropping_the_previous_generation_reports_a_file_that_cannot_be_removed() {
     fs::create_dir(prev(&path)).unwrap();
     assert_eq!(s.drop_previous(), Err(StoreError::Io));
 }
+
+#[test]
+fn a_name_put_again_after_delete_still_passes_backup_check_restore_and_doctor() {
+    let dir = tempfile::tempdir().unwrap();
+    let (path, pw) = made(&dir);
+    let mut s = FileStore::open(&path, &pw).unwrap();
+    s.put("db", sv("one"), BTreeMap::new()).unwrap();
+    s.delete("db").unwrap();
+    s.put("db", sv("two"), BTreeMap::new()).unwrap(); // version 2; there is no version 1
+    s.put("db", sv("three"), BTreeMap::new()).unwrap();
+
+    let bak = dir.path().join("backup.secretant");
+    secretant::backup(&path, &bak).unwrap();
+    let summary = secretant::check_backup(&bak, secretant::Unlock::Passphrase(&pw)).unwrap();
+    assert_eq!((summary.entries, summary.versions), (1, 2));
+    let restored = dir.path().join("restored.secretant");
+    secretant::restore(&bak, &restored, secretant::Unlock::Passphrase(&pw), false).unwrap();
+    let r = FileStore::open(&restored, &pw).unwrap();
+    assert_eq!(r.get_version("db", 3).unwrap().expose(), b"three");
+    let findings = secretant::doctor(&path, Some(secretant::Unlock::Passphrase(&pw)));
+    assert!(findings.iter().all(|f| f.level != secretant::Level::Fail));
+}
+
+/// The backup, restore and doctor readers after `step`: all clean, and one changed byte still refused.
+fn readers_are_clean(
+    dir: &tempfile::TempDir,
+    path: &std::path::Path,
+    pw: &SecretValue,
+    step: &str,
+) {
+    let unlock = || secretant::Unlock::Passphrase(pw);
+    let bak = dir.path().join(format!("{step}.bak"));
+    secretant::backup(path, &bak).unwrap();
+    let want = secretant::check_backup(&bak, unlock()).expect(step);
+    let restored = dir.path().join(format!("{step}.restored"));
+    let got = secretant::restore(&bak, &restored, unlock(), false).expect(step);
+    assert_eq!(got, want, "{step}");
+    let findings = secretant::doctor(path, Some(unlock()));
+    assert!(
+        findings.iter().all(|f| f.level != secretant::Level::Fail),
+        "{step}"
+    );
+
+    // Known-bad control: the same file with one ciphertext digit changed is refused.
+    let mut bytes = fs::read(&bak).unwrap();
+    let key = b"\"ciphertext\": \"";
+    let at = bytes.windows(key.len()).position(|w| w == key).unwrap() + key.len();
+    bytes[at] = if bytes[at] == b'0' { b'1' } else { b'0' };
+    let damaged = dir.path().join(format!("{step}.damaged"));
+    fs::write(&damaged, &bytes).unwrap();
+    assert!(
+        secretant::check_backup(&damaged, unlock()).is_err(),
+        "{step}"
+    );
+    let target = dir.path().join(format!("{step}.from-damaged"));
+    assert!(secretant::restore(&damaged, &target, unlock(), false).is_err());
+    assert!(!target.exists(), "{step}");
+}
+
+/// Every way a stored history can come to start above version 1 (there is no rename operation).
+#[test]
+fn every_state_changing_sequence_leaves_backup_restore_and_doctor_clean() {
+    let dir = tempfile::tempdir().unwrap();
+    let (path, pw) = made(&dir);
+    let open = |p: &std::path::Path| FileStore::open(p, &pw).unwrap();
+    let put = |s: &mut FileStore, n: &str| s.put(n, sv("v"), BTreeMap::new()).unwrap();
+
+    let mut s = open(&path);
+    put(&mut s, "a");
+    put(&mut s, "a");
+    put(&mut s, "b");
+    s.delete("a").unwrap();
+    readers_are_clean(&dir, &path, &pw, "deleted");
+    let with_tombstone = dir.path().join("deleted.bak");
+
+    put(&mut s, "a");
+    readers_are_clean(&dir, &path, &pw, "put-after-delete");
+    s.delete("a").unwrap();
+    put(&mut s, "a");
+    put(&mut s, "a");
+    readers_are_clean(&dir, &path, &pw, "deleted-twice");
+    s.delete("a").unwrap();
+    s.delete("b").unwrap();
+    readers_are_clean(&dir, &path, &pw, "all-deleted");
+    put(&mut s, "b");
+    readers_are_clean(&dir, &path, &pw, "put-after-all-deleted");
+
+    // restore a backup that records a deleted name, then put that name
+    let again = dir.path().join("again.secretant");
+    secretant::restore(
+        &with_tombstone,
+        &again,
+        secretant::Unlock::Passphrase(&pw),
+        false,
+    )
+    .unwrap();
+    put(&mut open(&again), "a");
+    readers_are_clean(&dir, &again, &pw, "put-after-restore");
+
+    // export a history that starts above 1, then import it into an empty store and over entries
+    let bundle = dir.path().join("bundle.secretant");
+    let mut b = FileStore::create_with_params(&bundle, &pw, FAST).unwrap();
+    open(&again).export_to(&mut b).unwrap();
+    readers_are_clean(&dir, &bundle, &pw, "export");
+    let fresh = dir.path().join("fresh.secretant");
+    FileStore::create_with_params(&fresh, &pw, FAST).unwrap();
+    let conflict = secretant::ImportConflict::Refuse;
+    open(&fresh).apply_import(&open(&bundle), conflict).unwrap();
+    readers_are_clean(&dir, &fresh, &pw, "import-new");
+    for (step, conflict) in [
+        ("import-keep", secretant::ImportConflict::Keep),
+        ("import-replace", secretant::ImportConflict::Replace),
+    ] {
+        open(&fresh).apply_import(&open(&bundle), conflict).unwrap();
+        readers_are_clean(&dir, &fresh, &pw, step);
+    }
+    open(&fresh).delete("a").unwrap();
+    open(&fresh)
+        .apply_import(&open(&bundle), secretant::ImportConflict::Keep)
+        .unwrap();
+    readers_are_clean(&dir, &fresh, &pw, "import-after-delete");
+}

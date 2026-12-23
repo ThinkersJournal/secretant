@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.3.9] — Fixed
+
+`restore`, `restore-test` and `doctor` read each kept version of an entry, also when the first kept version is above 1 because the name was deleted and stored again. `tests/delete.rs` runs the backup, restore and doctor readers after delete, repeated delete, delete of every entry, a later put, restore, export and import, and checks each time that a changed byte is refused.
+
 ## [0.3.8] — README for delete, backups and bundles; mutation record for delete
 
 The README says what `secretant delete` leaves behind and how `restore`, `export` and `import` are called, each checked by a reader who had only the README and then by a run. The refusal sentences of `delete` are asserted by text, `FileStore::drop_previous` reports a `.prev` that cannot be removed (tested, and the mutant is now caught), and `docs/MUTATION-RECORD.md` lists the delete and changed functions by name.
