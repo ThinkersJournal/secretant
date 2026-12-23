@@ -112,15 +112,24 @@ Notes for a first run:
 
 `secretant --help` lists every command: `init put rotate get list delete run backup restore-test restore doctor export import deliver cloudflare`.
 
+## Backups and bundles
+
+Every command here takes the same `--store PATH` and unlock flag as `put` and `get` (for example `--passphrase-env`, with no name after it). `backup` is the one that needs no unlock; `restore-test`, `restore`, `export` and `import` do, and without an unlock flag and no terminal they stop with `no terminal to ask on`. With no `--store`, a command uses the per-user default store (`SECRETANT_STORE`, else the per-user folder).
+
+- `secretant backup DEST` copies the store file (still encrypted; it needs no unlock) and prints `backup written`. `secretant restore-test DEST` opens it, decrypts every version and prints `backup opens: 2 entries, 2 versions` (your counts).
+- `secretant restore BACKUP` puts a backup in place of the store; where a store already exists it refuses (`a store already exists at that path`) unless you pass `--replace`, which keeps the old file as `.prev`. The restored file is the backup as it was, so an entry deleted since then is back and the deleted records are those the backup had.
+- `secretant export BUNDLE --bundle-passphrase-stdin` writes every entry to a new store file under its own passphrase (the first line of standard input) and prints `exported N entries`; like any store file it keeps a `.prev` beside it when written again.
+- `secretant import BUNDLE --bundle-passphrase-stdin` (the same bundle passphrase, on standard input) prints what it would do, one line per name (`new    b (1 versions)`, `exists a (1 versions)`), and writes nothing; add `--apply` to do it. When a name in the bundle already exists, `--apply` needs `--conflict keep` or `--conflict replace`, or it refuses and changes nothing. A name that was deleted comes back as one new version after its last one (`b` deleted at version 1 returns as version 2), and its deleted record is removed. Import never deletes anything.
+
 ## Deleting an entry
 
 Deleting removes the entry from the store file, but earlier backups and export bundles still hold the value, restoring an older backup or importing an older bundle brings the entry back, and files already delivered to a target are not touched.
 
-- **The command.** `secretant delete NAME` asks you to type the name back (with no terminal on stdin and stderr, pass `--confirm NAME`), removes every stored version of the entry and prints `NAME deleted (last version N)`. It never prints a value.
-- **The previous generation.** Each save keeps the file as it was before as `store.json.prev`. After a delete that copy still holds the entry until a later save overwrites it. Pass `--purge-previous` to `delete` to remove that `.prev` file in the same command.
-- **What the store keeps.** A record of the name, its last version number and the time of the delete, never a value. The record is never pruned. `secretant list --deleted` prints the records.
+- **The command.** `secretant delete NAME` asks you to type the name back (with no terminal on stdin and stderr, pass `--confirm NAME`), removes every stored version of the entry and prints `NAME deleted (last version N)`. It never prints a value. With no terminal and no `--confirm` it deletes nothing and says `no terminal to confirm on: pass --confirm with the name`; a name that does not match, or an entry that does not exist, also deletes nothing and exits 1.
+- **The previous generation.** Each save keeps the file as it was before as `store.json.prev`. After a delete that copy still holds the entry until a later save overwrites it (the file is encrypted, so a text search cannot show this; copy it to its own path and open it as a store to see). Pass `--purge-previous` to `delete` to remove that `.prev` file in the same command; the next save of any kind writes a new `.prev` from the then-current file, which no longer holds the deleted entry.
+- **What the store keeps.** A record of the name, its last version number and the time of the delete, never a value. The record is never pruned. `secretant list --deleted` prints each as `NAME deleted (last version N, at T)` with T in Unix seconds.
 - **A later `put` of the same name** starts at the last version plus one and removes the record, so a version number is not reused for different data. Restoring an older backup replaces the whole store file, records included.
-- **Older releases.** After your first delete the store file says `format` 2, and a release from before delete (such as 0.3.5) stops at open with "the store file has a format this version cannot read" instead of opening it and dropping the record on its next save. The file goes back to `format` 1 when the last record is gone, which happens when that name is put again.
+- **Older releases.** After your first delete the store file says `format` 2, and a release from before delete (such as 0.3.5) stops at open with "the store file has a format this version cannot read" instead of opening it and dropping the record on its next save. The file goes back to `format` 1 only when no record is left: each deleted name has to be put again first, and while any one record remains it says `format` 2.
 - **In the library**, `Store::delete` deletes, `FileStore::deleted` lists the records and `FileStore::drop_previous` removes the `.prev` file; a `Store` that cannot delete returns `StoreError::Unsupported`.
 
 ## What is in it

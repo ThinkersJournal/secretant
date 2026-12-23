@@ -1047,14 +1047,31 @@ fn delete_needs_the_name_typed_back_and_prints_no_value() {
     // no terminal and no --confirm: refused, nothing changes
     let none = r.cmd(&["delete", NAME], "");
     assert_eq!(none.status.code(), Some(1));
+    assert!(
+        text(&none.stderr).contains(
+            "no terminal to confirm on: pass --confirm with the name; nothing was deleted"
+        ),
+        "{}",
+        text(&none.stderr)
+    );
     no_canary(&none);
     // a --confirm that is not the name: refused, nothing changes
     let wrong = r.cmd(&["delete", NAME, "--confirm", "something-else"], "");
     assert_eq!(wrong.status.code(), Some(1));
+    assert!(
+        text(&wrong.stderr).contains("the name typed does not match; nothing was deleted"),
+        "{}",
+        text(&wrong.stderr)
+    );
     no_canary(&wrong);
     // an unknown name: refused
     let unknown = r.cmd(&["delete", "nope", "--confirm", "nope"], "");
     assert_eq!(unknown.status.code(), Some(1));
+    assert!(
+        text(&unknown.stderr).contains("no such entry"),
+        "{}",
+        text(&unknown.stderr)
+    );
     assert_eq!(before, std::fs::read(&r.store).unwrap());
     assert_eq!(text(&r.cmd(&["get", NAME], "").stdout), VALUE);
 
