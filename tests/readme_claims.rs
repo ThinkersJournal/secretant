@@ -1,0 +1,349 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! Sentences of the README about the command line, one test per group. A test is named for what the
+//! README promises, so a change that breaks the promise names it.
+
+use std::io::Write;
+use std::path::{Path, PathBuf};
+use std::process::{Command, Output, Stdio};
+
+const PASS: &str = "CANARY-pass-61d0c4b97e";
+const BUNDLE_PASS: &str = "CANARY-bundle-0f3a28d6c1";
+
+struct Run {
+    dir: tempfile::TempDir,
+    store: PathBuf,
+}
+
+impl Run {
+    /// A directory with no store in it yet.
+    fn empty() -> Self {
+        let dir = tempfile::tempdir().unwrap();
+        let store = dir.path().join("store.json");
+        Run { dir, store }
+    }
+
+    /// A store that `init` has just made.
+    fn new() -> Self {
+        let r = Run::empty();
+        ok(&r.cmd(&["init"], ""));
+        r
+    }
+
+    fn path(&self, name: &str) -> String {
+        self.dir.path().join(name).to_str().unwrap().to_string()
+    }
+
+    fn cmd(&self, args: &[&str], stdin: &str) -> Output {
+        let mut full = vec!["--passphrase-env"];
+        full.extend_from_slice(args);
+        raw(&self.store, &full, stdin)
+    }
+
+    fn put(&self, name: &str, value: &str) {
+        ok(&self.cmd(&["put", name], value));
+    }
+
+    fn get(&self, name: &str) -> String {
+        text(&ok(&self.cmd(&["get", name], "")).stdout)
+    }
+}
+
+fn raw(store: &Path, args: &[&str], stdin: &str) -> Output {
+    let mut c = Command::new(env!("CARGO_BIN_EXE_secretant"));
+    c.arg("--store")
+        .arg(store)
+        .args(args)
+        .env("SECRETANT_PASSPHRASE", PASS)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped());
+    let mut child = c.spawn().unwrap();
+    // A refusal may exit before the write; that is not the test's failure.
+    let _ = child.stdin.take().unwrap().write_all(stdin.as_bytes());
+    child.wait_with_output().unwrap()
+}
+
+fn text(b: &[u8]) -> String {
+    String::from_utf8_lossy(b).into_owned()
+}
+
+fn ok(o: &Output) -> &Output {
+    assert!(o.status.success(), "{}{}", text(&o.stdout), text(&o.stderr));
+    o
+}
+
+fn lines(o: &Output) -> Vec<String> {
+    text(&o.stdout).lines().map(str::to_string).collect()
+}
+
+/// Exit 1 with `needle` on stderr.
+fn refused(o: &Output, needle: &str) {
+    assert_eq!(o.status.code(), Some(1), "{}", text(&o.stdout));
+    let e = text(&o.stderr);
+    assert!(e.contains(needle), "wanted {needle:?} in {e:?}");
+}
+
+#[test]
+fn init_prints_nothing_put_prints_the_version_and_run_takes_several_names() {
+    let r = Run::empty();
+    let init = r.cmd(&["init"], "");
+    ok(&init);
+    assert_eq!(text(&init.stdout), "");
+    assert_eq!(lines(ok(&r.cmd(&["put", "A"], "one"))), ["version 1"]);
+    r.put("B", "two");
+    let script: &[&str] = if cfg!(windows) {
+        &["cmd", "/C", "echo [%A%][%B%]"]
+    } else {
+        &["sh", "-c", "echo \"[$A][$B]\""]
+    };
+    let mut args = vec!["run", "A,B", "--"];
+    args.extend_from_slice(script);
+    assert_eq!(lines(ok(&r.cmd(&args, ""))), ["[one][two]"]);
+}
+
+#[test]
+fn help_lists_every_command_the_readme_names() {
+    let r = Run::empty();
+    let help = text(&ok(&r.cmd(&["--help"], "")).stdout);
+    let listed: Vec<&str> = help
+        .lines()
+        .filter_map(|l| l.strip_prefix("  "))
+        .filter_map(|l| l.split_whitespace().next())
+        .collect();
+    for command in "init put rotate get list delete run backup restore-test restore doctor export import deliver cloudflare".split(' ') {
+        // `cloudflare` is listed only by a build with that feature.
+        if command == "cloudflare" && !cfg!(feature = "cloudflare") {
+            continue;
+        }
+        assert!(listed.contains(&command), "{command} is not in --help: {help}");
+    }
+}
+
+#[test]
+fn backup_never_overwrites_needs_its_directory_and_says_what_it_did() {
+    let r = Run::new();
+    r.put("A", "one");
+    let dest = r.path("backup.json");
+    assert_eq!(
+        lines(ok(&r.cmd(&["backup", &dest], ""))),
+        ["backup written"]
+    );
+    let before = std::fs::read(&dest).unwrap();
+    refused(
+        &r.cmd(&["backup", &dest], ""),
+        "a store already exists at that path",
+    );
+    assert_eq!(std::fs::read(&dest).unwrap(), before);
+    refused(
+        &r.cmd(&["backup", &r.path("none/b.json")], ""),
+        "a file operation failed",
+    );
+}
+
+#[test]
+fn restore_says_what_it_did_keeps_the_old_file_as_prev_and_brings_back_a_deleted_entry() {
+    let r = Run::new();
+    r.put("A", "one");
+    r.put("B", "two");
+    let dest = r.path("backup.json");
+    ok(&r.cmd(&["backup", &dest], ""));
+    ok(&r.cmd(&["delete", "B", "--confirm", "B"], ""));
+    let replaced = std::fs::read(&r.store).unwrap();
+
+    refused(
+        &r.cmd(&["restore", &dest], ""),
+        "a store already exists at that path",
+    );
+    assert_eq!(std::fs::read(&r.store).unwrap(), replaced);
+    assert_eq!(
+        lines(ok(&r.cmd(&["restore", &dest, "--replace"], ""))),
+        ["restored: 2 entries, 2 versions"]
+    );
+    assert_eq!(std::fs::read(r.path("store.json.prev")).unwrap(), replaced);
+    assert_eq!(r.get("B"), "two");
+    assert_eq!(
+        lines(ok(&r.cmd(&["list", "--deleted"], ""))),
+        Vec::<String>::new()
+    );
+
+    let elsewhere = r.dir.path().join("none").join("s.json");
+    refused(
+        &raw(&elsewhere, &["--passphrase-env", "restore", &dest], ""),
+        "a file operation failed",
+    );
+}
+
+#[test]
+fn one_export_leaves_the_bundle_and_an_empty_prev_and_never_overwrites() {
+    let r = Run::new();
+    r.put("A", "one");
+    let bundle = r.path("bundle.json");
+    let export = |dest: &str| {
+        r.cmd(
+            &["export", dest, "--bundle-passphrase-stdin"],
+            &format!("{BUNDLE_PASS}\n"),
+        )
+    };
+    assert_eq!(lines(ok(&export(&bundle))), ["exported 1 entries"]);
+    let prev = PathBuf::from(r.path("bundle.json.prev"));
+    let listed = raw(
+        &prev,
+        &["--passphrase-stdin", "list"],
+        &format!("{BUNDLE_PASS}\n"),
+    );
+    assert_eq!(lines(ok(&listed)), Vec::<String>::new());
+    refused(&export(&bundle), "a store already exists at that path");
+    refused(&export(&r.path("none/b.json")), "a file operation failed");
+
+    // Both passphrases on standard input: the store's first, the bundle's next.
+    let second = r.path("second.json");
+    ok(&raw(
+        &r.store,
+        &[
+            "--passphrase-stdin",
+            "export",
+            &second,
+            "--bundle-passphrase-stdin",
+        ],
+        &format!("{PASS}\n{BUNDLE_PASS}\n"),
+    ));
+    let listed = raw(
+        Path::new(&second),
+        &["--passphrase-stdin", "list"],
+        &format!("{BUNDLE_PASS}\n"),
+    );
+    assert_eq!(lines(ok(&listed)), ["A"]);
+}
+
+#[test]
+fn with_no_terminal_the_commands_that_need_an_unlock_stop_and_backup_does_not() {
+    let r = Run::new();
+    r.put("A", "one");
+    let dest = r.path("backup.json");
+    ok(&raw(&r.store, &["backup", &dest], ""));
+    let new = r.path("new.json");
+    for args in [
+        vec!["restore-test", &dest],
+        vec!["restore", &dest, "--replace"],
+        vec!["export", &new],
+        vec!["import", &dest],
+        vec!["doctor"],
+    ] {
+        refused(&raw(&r.store, &args, ""), "no terminal to ask on");
+    }
+    // With the store unlocked, the bundle passphrase is what is missing.
+    refused(&r.cmd(&["export", &new], ""), "no terminal to ask on");
+    refused(&r.cmd(&["import", &dest], ""), "no terminal to ask on");
+    assert!(!Path::new(&new).exists());
+    ok(&raw(&r.store, &["doctor", "--header-only"], ""));
+}
+
+#[test]
+fn doctor_prints_one_level_per_line_and_exits_1_only_on_fail() {
+    let r = Run::new();
+    r.put("A", "one");
+    let d = r.cmd(&["doctor"], "");
+    ok(&d);
+    let out = lines(&d);
+    assert!(
+        out.iter()
+            .all(|l| l.starts_with("ok  ") || l.starts_with("warn")),
+        "{out:?}"
+    );
+    let warns: Vec<&String> = out.iter().filter(|l| l.starts_with("warn")).collect();
+    assert!(
+        warns.iter().any(|l| l.contains("only one way to open")),
+        "{out:?}"
+    );
+    assert!(
+        warns.iter().any(|l| l.contains("no recovery key")),
+        "{out:?}"
+    );
+
+    std::fs::write(&r.store, b"not a store").unwrap();
+    let d = r.cmd(&["doctor"], "");
+    assert_eq!(d.status.code(), Some(1));
+    assert!(lines(&d).iter().any(|l| l.starts_with("FAIL")));
+}
+
+#[test]
+fn import_lists_what_it_would_do_keep_keeps_yours_and_replace_adds_after_your_last() {
+    let a = Run::new();
+    a.put("A", "bundle-old");
+    a.put("A", "bundle-new");
+    a.put("B", "b");
+    let bundle = a.path("bundle.json");
+    ok(&a.cmd(
+        &["export", &bundle, "--bundle-passphrase-stdin"],
+        &format!("{BUNDLE_PASS}\n"),
+    ));
+
+    let b = Run::new();
+    for v in ["mine-1", "mine-2", "mine-3"] {
+        b.put("A", v);
+    }
+    let import = |more: &[&str]| {
+        let mut args = vec!["import", bundle.as_str(), "--bundle-passphrase-stdin"];
+        args.extend_from_slice(more);
+        b.cmd(&args, &format!("{BUNDLE_PASS}\n"))
+    };
+    assert_eq!(
+        lines(ok(&import(&[]))),
+        [
+            "exists A (2 versions)",
+            "new    B (1 versions)",
+            "dry run: nothing was written; add --apply to import"
+        ]
+    );
+    assert_eq!(
+        lines(ok(&import(&["--apply", "--conflict", "keep"]))),
+        ["imported: 1 added, 0 replaced, 1 kept"]
+    );
+    assert_eq!(b.get("A"), "mine-3");
+    assert_eq!(
+        lines(ok(&import(&["--apply", "--conflict", "replace"]))),
+        ["imported: 0 added, 2 replaced, 0 kept"]
+    );
+    assert_eq!(b.get("A"), "bundle-new");
+    let version = |n: &str| text(&ok(&b.cmd(&["get", "A", "--version", n], "")).stdout);
+    assert_eq!(version("4"), "bundle-new");
+    assert_eq!(version("3"), "mine-3");
+    assert_eq!(version("1"), "mine-1");
+}
+
+#[test]
+fn deliver_says_each_word_and_keeps_a_ledger_beside_the_manifest() {
+    let r = Run::new();
+    r.put("A", "one");
+    let target = r.path("out");
+    let lost = r.path("none/out");
+    let manifest = r.path("manifest.json");
+    let body = serde_json::json!({"placements": [
+        {"name": "A", "file": target},
+        {"name": "A", "file": lost}
+    ]});
+    std::fs::write(&manifest, body.to_string()).unwrap();
+    let deliver = |verb: &str| r.cmd(&["deliver", verb, &manifest], "");
+    let words = |o: &Output| -> Vec<String> {
+        lines(o)
+            .iter()
+            .map(|l| l.split([' ', ':']).nth(1).unwrap_or("").to_string())
+            .collect()
+    };
+
+    assert_eq!(words(&deliver("plan")), ["create", "blocked"]);
+    assert_eq!(words(&deliver("apply")), ["placed", "failed"]);
+    let ledger = std::fs::read_to_string(r.path("manifest.json.ledger.json")).unwrap();
+    assert!(!ledger.contains("one\""), "a value is in the ledger");
+    assert_eq!(words(&deliver("plan")), ["unchanged", "blocked"]);
+    assert_eq!(words(&deliver("verify")), ["in-sync", "missing"]);
+
+    r.put("A", "two");
+    assert_eq!(words(&deliver("plan")), ["update", "blocked"]);
+    assert_eq!(words(&deliver("verify")), ["stale", "missing"]);
+
+    ok(&r.cmd(&["delete", "A", "--confirm", "A"], ""));
+    let gone = deliver("verify");
+    assert_eq!(gone.status.code(), Some(1));
+    assert_eq!(words(&gone), ["unreadable", "unreadable"]);
+}
