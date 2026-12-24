@@ -347,3 +347,73 @@ fn deliver_says_each_word_and_keeps_a_ledger_beside_the_manifest() {
     assert_eq!(gone.status.code(), Some(1));
     assert_eq!(words(&gone), ["unreadable", "unreadable"]);
 }
+
+#[test]
+fn a_deleted_name_is_blocked_at_plan_and_every_env_file_line_names_the_variable() {
+    let r = Run::new();
+    r.put("A", "one");
+    let target = r.path("app.env");
+    let manifest = r.path("manifest.json");
+    let body = serde_json::json!({"placements": [
+        {"name": "A", "env_file": target, "var": "DB_URL"}
+    ]});
+    std::fs::write(&manifest, body.to_string()).unwrap();
+    let deliver = |verb: &str| r.cmd(&["deliver", verb, &manifest], "");
+    ok(&deliver("apply"));
+    let placed = std::fs::read(&target).unwrap();
+    ok(&r.cmd(&["delete", "A", "--confirm", "A"], ""));
+
+    for (verb, word) in [("apply", "failed"), ("plan", "blocked")] {
+        let o = deliver(verb);
+        assert_eq!(o.status.code(), Some(1), "{verb}");
+        let out = lines(&o);
+        assert!(
+            out[0].starts_with(&format!("A {word}: no such entry")),
+            "{out:?}"
+        );
+        assert!(out[0].ends_with(&format!("{target} (DB_URL)")), "{out:?}");
+    }
+    assert_eq!(std::fs::read(&target).unwrap(), placed);
+}
+
+#[test]
+fn a_deleted_name_that_returns_by_put_restore_or_import_is_delivered_again() {
+    let r = Run::new();
+    r.put("A", "one");
+    let target = r.path("token");
+    let manifest = r.path("manifest.json");
+    let body = serde_json::json!({"placements": [{"name": "A", "file": target}]});
+    std::fs::write(&manifest, body.to_string()).unwrap();
+    let word = |verb: &str| {
+        let o = r.cmd(&["deliver", verb, &manifest], "");
+        let line = lines(&o).remove(0);
+        let word = line.split_whitespace().nth(1).unwrap();
+        word.trim_end_matches(':').to_string()
+    };
+    let delete = || ok(&r.cmd(&["delete", "A", "--confirm", "A"], "")).status;
+    assert_eq!(word("apply"), "placed");
+    let backup = r.path("backup.json");
+    ok(&raw(&r.store, &["backup", &backup], ""));
+    let bundle = r.path("bundle.json");
+    let export = ["export", &bundle, "--bundle-passphrase-stdin"];
+    ok(&r.cmd(&export, &format!("{BUNDLE_PASS}\n")));
+
+    delete();
+    r.put("A", "two");
+    assert_eq!(word("plan"), "update");
+    assert_eq!(word("verify"), "drifted");
+    assert_eq!(word("apply"), "placed");
+    assert_eq!(word("verify"), "in-sync");
+
+    delete();
+    ok(&r.cmd(&["restore", &backup, "--replace"], ""));
+    assert_eq!(word("plan"), "update");
+    assert_eq!(word("apply"), "placed");
+    assert_eq!(std::fs::read_to_string(&target).unwrap(), "one");
+
+    delete();
+    let import = ["import", &bundle, "--bundle-passphrase-stdin", "--apply"];
+    ok(&r.cmd(&import, &format!("{BUNDLE_PASS}\n")));
+    assert_eq!(word("plan"), "unchanged");
+    assert_eq!(word("verify"), "in-sync");
+}

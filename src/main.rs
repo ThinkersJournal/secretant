@@ -842,16 +842,18 @@ fn go(cli: Cli, ask: &mut dyn Ask) -> Result<ExitCode, Fail> {
                 Mode::Plan => {
                     for (i, a) in secretant::plan(&s, &ledger, &placements) {
                         let word = plan_word(a);
-                        if a == Action::Blocked {
+                        let p = &placements[i];
+                        let line = if a == Action::Blocked {
                             bad = true;
-                            println!(
-                                "{} {word}: the parent directory of {} does not exist",
-                                placements[i].name,
-                                placements[i].target.path().display()
-                            );
+                            let why = match s.describe(&p.name) {
+                                Err(e) => e.to_string(),
+                                Ok(_) => "the target's parent directory does not exist".to_string(),
+                            };
+                            placement_line(p, &format!("{word}: {why}"))
                         } else {
-                            println!("{}", placement_line(&placements[i], word));
-                        }
+                            placement_line(p, word)
+                        };
+                        println!("{line}");
                     }
                 }
                 Mode::Apply => {
@@ -866,11 +868,8 @@ fn go(cli: Cli, ask: &mut dyn Ask) -> Result<ExitCode, Fail> {
                             ),
                             Err(e) => {
                                 bad = true;
-                                println!(
-                                    "{} failed: {e}: {}",
-                                    placements[o.index].name,
-                                    placements[o.index].target.path().display()
-                                );
+                                let what = format!("failed: {e}");
+                                println!("{}", placement_line(&placements[o.index], &what));
                             }
                         }
                     }

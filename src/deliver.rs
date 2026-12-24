@@ -125,7 +125,8 @@ pub enum Action {
     Update,
     /// Nothing to do.
     Unchanged,
-    /// `apply` would fail: the target's parent directory does not exist.
+    /// `apply` would fail: the entry cannot be read from the store, or the target's parent directory
+    /// does not exist.
     Blocked,
 }
 
@@ -356,6 +357,7 @@ pub fn plan(store: &dyn Store, ledger: &Ledger, placements: &[Placement]) -> Vec
         .map(|(i, p)| {
             let a = match state_of(store, ledger, p) {
                 State::InSync => Action::Unchanged,
+                _ if store.describe(&p.name).is_err() => Action::Blocked,
                 _ if parent_missing(p.target.path()) => Action::Blocked,
                 State::Missing => Action::Create,
                 _ => Action::Update,
