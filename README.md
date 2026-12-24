@@ -134,7 +134,7 @@ Deleting removes the entry from the store file, but earlier backups and export b
 - **What the store keeps.** A record of the name, its last version number and the time of the delete, never a value. The record is never pruned. `secretant list --deleted` prints each as `NAME deleted (last version N, at T)` with T in Unix seconds.
 - **A later `put` of the same name** starts at the last version plus one and removes the record, so a version number is not reused for different data. Restoring an older backup replaces the whole store file, records included.
 - **Older releases.** After your first delete the store file says `format` 2, and a release from before delete (such as 0.3.5) stops at open with "the store file has a format this version cannot read" instead of opening it and dropping the record on its next save. The file goes back to `format` 1 only when no record is left: each deleted name has to be put again first, and while any one record remains it says `format` 2.
-- **In the library**, `Store::delete` deletes, `FileStore::deleted` lists the records (a `Vec<Tombstone>`, fields `name`, `last_version` and `at`) and `FileStore::drop_previous` removes the `.prev` file; a `Store` that cannot delete returns `StoreError::Unsupported`.
+- **In the library**, `Store::delete` deletes, `FileStore::deleted` lists the records (a `Vec<Tombstone>`, fields `name`, `last_version` and `at`, the time of the delete in Unix seconds) and `FileStore::drop_previous` removes the `.prev` file; a `Store` that cannot delete returns `StoreError::Unsupported`.
 
 ## What is in it
 
