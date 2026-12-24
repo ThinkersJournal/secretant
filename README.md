@@ -94,7 +94,7 @@ Notes for a first run:
 - `put` and `rotate` print `version N`; `get` prints the value with no newline after it. `run` takes one name or several, comma-separated (`run A,B -- my-program`), and exits with the program's exit status. Earlier versions of an entry are kept: `get NAME --version N` reads one.
 - The store file is `--store PATH`, else the environment variable `SECRETANT_STORE`, else `%APPDATA%\secretant\store.json` on Windows and `$XDG_CONFIG_HOME/secretant/store.json` (`~/.config/secretant/store.json`) elsewhere.
 - `put` and `rotate` refuse an empty value (nothing on standard input, or only a line break) with "the value is empty; nothing was stored" and exit 1, so a failed command in front of the pipe cannot overwrite a secret with nothing. The command line has no way to store an empty value; the library does not refuse one.
-- In Git Bash on Windows, a program name or argument after `--` that starts with `/` is rewritten as a path: `secretant run API_TOKEN -- cmd /c "echo %API_TOKEN%"` opens an interactive `cmd` instead. Write `cmd //c ...`, or set `MSYS_NO_PATHCONV=1` for the command (both ran as shown in Git Bash; `sh -c 'echo $API_TOKEN'` needs neither).
+- In Git Bash on Windows, a program name or argument after `--` that starts with `/` is rewritten as a path: `secretant run API_TOKEN -- cmd /c "echo %API_TOKEN%"` opens an interactive `cmd` instead. Write `cmd //c ...`, or set `MSYS_NO_PATHCONV=1` for the command (both ran as shown in Git Bash; `sh -c 'echo $API_TOKEN'` needs neither). This is Git Bash's behaviour, checked by hand on 2026-12-24, not by a test.
 - In the library, `FileStore::create` needs the target file to be absent, every `put` is written to disk before it returns, and `SecretReader::get(..)?.expose()` gives the value as bytes (`&[u8]`).
 - Delivery reads a JSON manifest. Each placement writes the whole value to a file, or one `VAR=value` line to an env file:
 
@@ -161,8 +161,8 @@ An agent reaches the store through four tools: `list_names`, `ledger_read`, `ver
 - **Not here yet:** a web interface and remote vaults.
 - **The installer modules may change in any 0.x release** (`installer`, `secrets_step`, `place_step`).
 
-**Dependencies.** The default build has **50 packages** in its normal dependency tree (`cargo tree -e normal --prefix none | sed 's/ .*//' | sort -u | wc -l`)
+**Dependencies.** The default build has **50 packages** on Windows and **49** on Linux and macOS in its normal dependency tree (`cargo tree -e normal --prefix none | sed 's/ .*//' | sort -u | wc -l`)
 and no HTTP or TLS crate. Cloudflare Worker delivery is the cargo feature `cloudflare` (off by default; it adds an HTTP client and the TLS stack under it).
-A CI job fails if the default tree gains any of those crates; when the number above changes, change it in the same pull request so growth is a visible diff.
+A CI job fails if the default tree gains any of those crates; when a number above changes, change it in the same pull request so growth is a visible diff.
 
 Licence: MIT OR Apache-2.0.
