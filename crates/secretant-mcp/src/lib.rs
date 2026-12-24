@@ -581,7 +581,10 @@ pub fn hint(status_word: &str) -> Option<&'static str> {
         }
         "out-of-scope" => "this role may not use that name; list_names shows the names it may",
         "no-such-name" => "the store has no secret by that name; list_names shows the names",
-        "denied" => "the person declined this placement",
+        "denied" if cfg!(feature = "hello") => "the person declined this placement",
+        "denied" => {
+            "the placement was declined, or this server was built without the `hello` approval prompt (build it with --features stdio,hello)"
+        }
         "timed-out" => "the person did not answer in time; ask again when they can",
         "approval-unavailable" => "no way to ask the person is available now; nothing was placed",
         "record-failed" => "the record of this call could not be written, so nothing was done",

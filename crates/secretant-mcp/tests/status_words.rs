@@ -382,3 +382,10 @@ fn answers_have_the_shape_the_readme_shows() {
     assert_eq!(rows["rows"][0]["version"], 1);
     assert!(rows["rows"][0]["target"].is_string());
 }
+
+#[test]
+fn the_denied_hint_names_hello_only_in_a_build_without_it() {
+    let hint = secretant_mcp::hint("denied").unwrap();
+    assert!(hint.contains("declined"), "{hint}");
+    assert_eq!(hint.contains("`hello`"), !cfg!(feature = "hello"), "{hint}");
+}
