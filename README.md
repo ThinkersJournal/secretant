@@ -134,13 +134,13 @@ Deleting removes the entry from the store file, but earlier backups and export b
 - **What the store keeps.** A record of the name, its last version number and the time of the delete, never a value. The record is never pruned. `secretant list --deleted` prints each as `NAME deleted (last version N, at T)` with T in Unix seconds.
 - **A later `put` of the same name** starts at the last version plus one and removes the record, so a version number is not reused for different data. Restoring an older backup replaces the whole store file, records included.
 - **Older releases.** After your first delete the store file says `format` 2, and a release from before delete (such as 0.3.5) stops at open with "the store file has a format this version cannot read" instead of opening it and dropping the record on its next save. The file goes back to `format` 1 only when no record is left: each deleted name has to be put again first, and while any one record remains it says `format` 2.
-- **In the library**, `Store::delete` deletes, `FileStore::deleted` lists the records and `FileStore::drop_previous` removes the `.prev` file; a `Store` that cannot delete returns `StoreError::Unsupported`.
+- **In the library**, `Store::delete` deletes, `FileStore::deleted` lists the records (a `Vec<Tombstone>`, fields `name`, `last_version` and `at`) and `FileStore::drop_previous` removes the `.prev` file; a `Store` that cannot delete returns `StoreError::Unsupported`.
 
 ## What is in it
 
 - `SecretValue`: no `Display`, `Clone` or `Serialize`, `Debug` shows nothing, wiped on drop.
 - `FileStore`: XChaCha20-Poly1305 under a random data key; wraps by passphrase (Argon2id), recovery key and the operating system (Windows DPAPI; macOS Keychain and Linux Secret Service with feature `os-keystore`) each open the same key; atomic writes with one previous generation; owner-only file.
-- `SecretReader` (open, get, list names): four error classes (`NotFound`, `Denied`, `Unreachable`, `TimedOut`) and a timeout on every call, for adapters.
+- `SecretReader` (`open`, `get`, `list` for the names): its error type is `ReadError`, with four classes (`NotFound`, `Denied`, `Unreachable`, `TimedOut`), and every call has a timeout, for adapters. An open reader sees later writes.
 - Backup, restore, `doctor`, export and import bundles; delivery plan, apply and verify to files and environment files with a ledger of what was placed where.
 - The installer step library (`secretant::installer`, `secrets_step`, `place_step`): pre-1.0, **may change in any 0.x release**.
 - Cloudflare Worker delivery (feature `cloudflare`): **tested against a fake of Cloudflare's documented API only; it has not been run against the live service yet.**

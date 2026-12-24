@@ -145,3 +145,11 @@ From reading alone (unverified): the library example needs a hidden `fn main` wr
 **Older release and format 2.** `secretant` 0.3.5 and 0.3.9, both installed from crates.io with `cargo install --locked`. 0.3.9 made a store and put `A`; 0.3.5 `list` printed `A`, exit 0. After `delete A --confirm A` with 0.3.9 the file said `"format": 2`, and 0.3.5 `list` printed `secretant: the store file has a format this version cannot read; use a newer version of SecretAnt`, exit 1.
 
 **Git Bash rewrite.** With 0.3.9, `run API_TOKEN -- cmd /c "echo %API_TOKEN%"` opened an interactive `cmd`; `cmd //c`, `MSYS_NO_PATHCONV=1` with `cmd /c`, and `sh -c 'echo $API_TOKEN'` each printed the value.
+
+## 2026-12-24: library only, 0.3.9 from crates.io
+
+**Method.** A fresh Sonnet agent wrote a program from the 0.3.9 README alone: create, two `put`s, `delete`, list the records, read with `SecretReader`, retry a refused save. Its build waited about 3 hours for a shared build slot and it stopped; the lane then compiled and ran the program unchanged (a further 36 minutes of waiting).
+
+**Result.** Compiled and ran on the first try: the deleted record showed `DROP`, last version 1; `get` of the deleted name was `NotFound`; the second handle's save was refused with `Changed` and the retry worked; the already-open reader saw the later write.
+
+**Had to guess** (each guess was right): the signatures of `delete` and `deleted`; the record type and its fields; the reader's error type and list method; whether an open reader sees later writes; what `put` and `list` return; that `Store` has to be imported. **Also read as wrong:** "the two lines starting `# `" where the example has four. **Changed:** the record's type and fields, the reader's error type, list method and sight of later writes, and the line count.
