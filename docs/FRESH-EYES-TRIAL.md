@@ -139,3 +139,9 @@ From reading alone (unverified): the library example needs a hidden `fn main` wr
 **Install.** `cargo install secretant --version 0.3.9`; `secretant --version` printed `secretant 0.3.9`.
 **Scripted sequence** on that binary: `put`, `rotate`, `delete`, `put` again (version continued at 3, then 4 after a delete with `--purge-previous`), `backup`, `restore-test` (`2 entries, 3 versions`), `doctor`, `restore --replace`, `export`, `import` with `keep` and `replace`: all as expected, and no stored value was found in the store, backup or bundle files.
 **Fresh reader** (a new Sonnet agent, the 0.3.9 README and the installed binary only). Every command-line task worked. **Contradicted by the binary:** the sentence saying an export bundle keeps a `.prev` "when written again": a second `export` to the same path is refused, and the `.prev` exists after the first. **Had to guess:** what `doctor` needs and prints; how to make a recovery key; that `backup` and `export` refuse an existing destination; that `restore`, `export` and `backup` need the parent directory; what `unreadable` means; `verify` with a missing parent says `missing`; success output of `put`, `restore` and `import`; `run NAME,NAME`. **Changed:** each of these is now stated in the README, and checked against the same binary.
+
+## 2026-12-24: two README sentences checked by hand (Windows, Git Bash)
+
+**Older release and format 2.** `secretant` 0.3.5 and 0.3.9, both installed from crates.io with `cargo install --locked`. 0.3.9 made a store and put `A`; 0.3.5 `list` printed `A`, exit 0. After `delete A --confirm A` with 0.3.9 the file said `"format": 2`, and 0.3.5 `list` printed `secretant: the store file has a format this version cannot read; use a newer version of SecretAnt`, exit 1.
+
+**Git Bash rewrite.** With 0.3.9, `run API_TOKEN -- cmd /c "echo %API_TOKEN%"` opened an interactive `cmd`; `cmd //c`, `MSYS_NO_PATHCONV=1` with `cmd /c`, and `sh -c 'echo $API_TOKEN'` each printed the value.
