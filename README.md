@@ -19,7 +19,7 @@ cargo add tempfile
 
 `cargo add` may print a `Features:` list (`cloudflare`, `os-keystore`): these are optional and stay **off** unless you ask for them (for example `cargo add secretant --features cloudflare`).
 
-The two lines starting `# ` below are hidden on rendered pages; they wrap the example in `fn main() -> Result<(), Box<dyn std::error::Error>>` and create that directory.
+The lines starting `# ` below are hidden on rendered pages; they wrap the example in `fn main() -> Result<(), Box<dyn std::error::Error>>` and create that directory.
 
 ```rust
 use secretant::{FileStore, KdfParams, ReadConfig, ReadUnlock, SecretReader, SecretValue, Store};
