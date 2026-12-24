@@ -503,15 +503,27 @@ fn restore_test_says_the_backup_opens_and_counts_what_it_holds() {
 }
 
 #[test]
-fn the_no_terminal_message_lists_the_flags_that_unlock_the_store() {
+fn the_no_terminal_message_names_the_flag_for_what_is_missing() {
     let r = Run::new();
+    let dest = r.path("backup.json");
+    ok(&r.cmd(&["backup", &dest], ""));
     let new = r.path("new.json");
-    // The store is unlocked, so what is missing is the bundle passphrase.
-    let o = r.cmd(&["export", &new], "");
-    assert_eq!(
-        text(&o.stderr).trim(),
-        "secretant: no terminal to ask on: use --passphrase-stdin, --passphrase-env, --recovery-stdin or --os"
-    );
+    for args in [vec!["export", &new], vec!["import", &dest]] {
+        // Nothing unlocks the store: the store's flags.
+        refused(
+            &raw(&r.store, &args, ""),
+            "secretant: no terminal to ask on: use --passphrase-stdin, --passphrase-env, --recovery-stdin or --os",
+        );
+        // The store is unlocked, so what is missing is the bundle passphrase.
+        let o = r.cmd(&args, "");
+        assert_eq!(o.status.code(), Some(1));
+        assert_eq!(
+            text(&o.stderr).trim(),
+            "secretant: no terminal to ask on: use --bundle-passphrase-stdin",
+            "{args:?}"
+        );
+    }
+    assert!(!Path::new(&new).exists());
 }
 
 #[test]
