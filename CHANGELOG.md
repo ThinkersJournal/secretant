@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.3.11] — deps: redactant 0.1.25, auditant 0.7.1
+
+`secretant` and `secretant-mcp` require `redactant` 0.1.25. `secretant-mcp` requires `auditant` 0.7.1.
+
 ## [0.3.10] — README: export, import --conflict replace, doctor, recovery key
 
 The README now says that one export leaves `BUNDLE` and `BUNDLE.prev`, what to do when `export` or `import` has no terminal for the bundle passphrase, what `--conflict keep` and `--conflict replace` do to version numbers, what `doctor` needs and prints, how to make a recovery key, which commands refuse an existing destination or need its directory, what `unreadable` means, and what `put`, `get` and `restore` print.
