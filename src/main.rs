@@ -538,8 +538,16 @@ fn bundle_passphrase(
 ) -> Result<SecretValue, Fail> {
     match source {
         BundleSource::Stdin => nonempty(input.line()?),
-        BundleSource::NewOnTerminal => prompt::new_bundle_passphrase(ask).map_err(ask_fail),
-        BundleSource::ExistingOnTerminal => prompt::bundle_passphrase(ask).map_err(ask_fail),
+        BundleSource::NewOnTerminal => prompt::new_bundle_passphrase(ask).map_err(bundle_fail),
+        BundleSource::ExistingOnTerminal => prompt::bundle_passphrase(ask).map_err(bundle_fail),
+    }
+}
+
+/// As [`ask_fail`], for the bundle's passphrase: the store's unlock flags do not supply it.
+fn bundle_fail(e: AskError) -> Fail {
+    match e {
+        AskError::NoTerminal => Fail::Text("no terminal to ask on: use --bundle-passphrase-stdin"),
+        other => ask_fail(other),
     }
 }
 
