@@ -7,7 +7,7 @@ Rewritten 2026-12-24 by the lane. Current state only; history is in git.
 - main 9f0863a = 0.3.10 (#80). Newest publish: 0.3.9.
 - PR #81 (lane/secretant-d45, head bf1542a, 11/11 checks SUCCESS): HELD by pm-assist to 2026-12-25T00:05Z (0.3.11 if green). pm-assist told of the head.
 - lane/secretant-d46 (pushed, stacked on 81da645): README claim tests (all seen red), README fixes, trial record, fragment changelog.d/readme-claims-tests.md. After #81 merges: delete its remote branch, `git rebase --onto origin/main 81da645`, gate (fmt, clippy, test), PR.
-- lane/secretant-d47 (pushed, head 65164d1 + HANDOFF, stacked on d46's ef8d02d): two hint fixes (pm-ants task), tests seen red then green; fragment changelog.d/no-terminal-and-denied-hints.md. PR in a later window after d46's. Gate passed at 65164d1 with and without `hello`. Its touched lines still need a mutation run.
+- lane/secretant-d47 (pushed, two fixes at 65164d1, then the repin, stacked on d46's ef8d02d): two hint fixes (pm-ants task), tests seen red then green; fragment changelog.d/no-terminal-and-denied-hints.md. PR in a later window after d46's. Gate passed at 65164d1 with and without `hello`. Its touched lines still need a mutation run. Also carries the redactant 0.1.25 repin (pm-ants task), gated the same way.
 - Mutation run on #81's Rust diff (25 listed): worktree C:/Projects/secretant-wt-mutants at 81da645 (same .rs as bf1542a). First run invalid (docs/MUTATION-RECORD.md). Rerun per package: timed baseline, then `--in-diff` with limit 5x baseline, own target dir, opt-level 2; secretant `--lib --bins --test cli --test readme_claims`, secretant-mcp `--lib --test status_words`. A restart kills it. Check any miss against the full suite; record test set, baseline, limit, counts; remove that worktree.
 - Worktree secretant-wt-lane holds untracked .releaseant/ and supertool (ask before removing).
 - Public-wording rule (PM): describe only new behaviour, except the one sentence the PM ordered in #81's fragment.
@@ -17,7 +17,6 @@ WAIT: #81 merged | check: gh pr view 81 --repo ThinkersJournal/secretant --json 
 
 ## Held
 - `run_with_secret`: trigger is a user-request release with SecretRun (OneUse) on crates.io; owner consent lane. Rulings in docs/DESIGN-RUN-WITH-SECRET.md. No MCP tool until then.
-- redactant repin in secretant-mcp (PM ruling 746): only after pm-ants says the fixed version is on crates.io; one small PR, neutral dependency-bump line.
 - ROADMAP row 8 remainder waits on the Humboldt installer owner.
 
 ## Next, in order
