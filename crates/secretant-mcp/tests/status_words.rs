@@ -317,3 +317,10 @@ fn a_name_deleted_and_put_again_verifies_as_version_gone() {
     assert_eq!(word(&r.face, "deliver", &out), "placed");
     assert_eq!(word(&r.face, "verify_placement", &out), "in-sync");
 }
+
+#[test]
+fn the_denied_hint_names_hello_only_in_a_build_without_it() {
+    let hint = secretant_mcp::hint("denied").unwrap();
+    assert!(hint.contains("declined"), "{hint}");
+    assert_eq!(hint.contains("`hello`"), !cfg!(feature = "hello"), "{hint}");
+}
