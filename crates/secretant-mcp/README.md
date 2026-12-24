@@ -8,6 +8,7 @@ The agent face of SecretAnt. An agent reaches the store through four tools: `lis
 | `in-sync` | The file holds the current value and is owner-only. |
 | `stale` | The store has a newer version than the file; `deliver` again. |
 | `drifted` | The file was changed by hand after it was placed; `deliver` again. |
+| `version-gone` | The version last placed is no longer in the store (the name was deleted and put again, or an older backup restored), so the file cannot be compared with it; `deliver` to place the current value. |
 | `missing` | The file is not there; `deliver` creates it. |
 | `loose-perms` | The file is readable by more than its owner; `deliver` again. |
 | `unreadable` | The file or the ledger could not be read, or (from `verify_placement`) the store has no secret by that name. |

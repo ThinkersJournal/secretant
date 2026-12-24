@@ -5,13 +5,13 @@ Rewritten 2026-12-23 by the lane. Current state only; history is in git.
 ## State
 - Repo ThinkersJournal/secretant. Cluster PM pm-ants; [READY] to pm-assist cc pm-ants. Gate allocates versions: push none.
 - main a8f12e8 = 0.3.9, on crates.io, tagged v0.3.9, docs.rs built. Registry trial done 2026-12-23 (docs/FRESH-EYES-TRIAL.md).
-- PR #80 (lane/secretant-d44, head 282ea05): green, HELD by pm-assist to 2026-12-24T00:05Z; resend [READY] then.
-- lane/secretant-d45 (stacked on d44): tests/readme_claims.rs and the deliver plan/line fix; open its PR after #80 merges (rebase --onto origin/main 282ea05).
+- PR #80 (lane/secretant-d44, head 282ea05): green; [READY] resent 2026-12-24T00:06Z, waiting on the gate (stamps 0.3.10).
+- lane/secretant-d45 (stacked on d44): claim tests (1f76754), deliver plan/line fix (d91668d), then State::VersionGone (pm-ants row; commit once red-then-green is seen). Open its PR after #80 merges (rebase --onto origin/main 282ea05).
 - Worktree secretant-wt-lane holds untracked .releaseant/ and supertool (ask before removing).
 - Public-wording rule (PM): no account of what a published version did wrongly; describe only new behaviour.
 
 ## WAIT
-WAIT: #80 gate window | check: gh pr view 80 --repo ThinkersJournal/secretant --json state | wake: 2026-12-24T00:05:00Z
+WAIT: #80 merged | check: gh pr view 80 --repo ThinkersJournal/secretant --json state | wake: 2026-12-24T03:00:00Z
 
 ## Held
 - `run_with_secret`: trigger is a user-request release with SecretRun (OneUse) on crates.io; owner consent lane. Rulings in docs/DESIGN-RUN-WITH-SECRET.md. No MCP tool until then.

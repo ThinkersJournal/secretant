@@ -401,13 +401,14 @@ fn a_deleted_name_that_returns_by_put_restore_or_import_is_delivered_again() {
     delete();
     r.put("A", "two");
     assert_eq!(word("plan"), "update");
-    assert_eq!(word("verify"), "drifted");
+    assert_eq!(word("verify"), "version-gone");
     assert_eq!(word("apply"), "placed");
     assert_eq!(word("verify"), "in-sync");
 
     delete();
     ok(&r.cmd(&["restore", &backup, "--replace"], ""));
     assert_eq!(word("plan"), "update");
+    assert_eq!(word("verify"), "version-gone");
     assert_eq!(word("apply"), "placed");
     assert_eq!(std::fs::read_to_string(&target).unwrap(), "one");
 

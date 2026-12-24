@@ -351,6 +351,7 @@ fn verify_word(st: State) -> &'static str {
         State::InSync => "in-sync",
         State::Stale => "stale",
         State::Drifted => "drifted",
+        State::VersionGone => "version-gone",
         State::Missing => "missing",
         State::LoosePerms => "loose-permissions",
         State::Unreadable => "unreadable",
@@ -1159,6 +1160,7 @@ mod word_tests {
         for st in [
             State::Stale,
             State::Drifted,
+            State::VersionGone,
             State::Missing,
             State::LoosePerms,
             State::Unreadable,
@@ -1177,6 +1179,7 @@ mod word_tests {
         assert_eq!(verify_word(State::InSync), "in-sync");
         assert_eq!(verify_word(State::Stale), "stale");
         assert_eq!(verify_word(State::Drifted), "drifted");
+        assert_eq!(verify_word(State::VersionGone), "version-gone");
         assert_eq!(verify_word(State::Missing), "missing");
         assert_eq!(verify_word(State::LoosePerms), "loose-permissions");
         assert_eq!(verify_word(State::Unreadable), "unreadable");

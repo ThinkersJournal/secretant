@@ -233,7 +233,7 @@ pub struct PlacementStatus {
     pub name: String,
     /// The path asked about.
     pub path: String,
-    /// `in-sync`, `stale`, `drifted`, `missing`, `loose-perms`, `unreadable`,
+    /// `in-sync`, `stale`, `drifted`, `version-gone`, `missing`, `loose-perms`, `unreadable`,
     /// `placed`, or a [`ToolError`] word.
     pub status: String,
     /// The version placed (delivery only).
@@ -602,6 +602,9 @@ pub fn hint(status_word: &str) -> Option<&'static str> {
         "drifted" => {
             "the file was changed by hand since it was placed; deliver again to restore it"
         }
+        "version-gone" => {
+            "the version last placed is no longer in the store, so the file cannot be compared with it; deliver to place the current value"
+        }
         "missing" => "the file is not there; deliver to create it",
         "loose-perms" => "the file is readable by more than its owner; deliver again to fix that",
         "unreadable" => "the file or the ledger could not be read",
@@ -632,6 +635,7 @@ fn state_word(s: State) -> &'static str {
         State::InSync => "in-sync",
         State::Stale => "stale",
         State::Drifted => "drifted",
+        State::VersionGone => "version-gone",
         State::Missing => "missing",
         State::LoosePerms => "loose-perms",
         _ => "unreadable",
