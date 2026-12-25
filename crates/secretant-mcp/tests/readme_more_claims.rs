@@ -18,6 +18,14 @@ impl PlacementApprover for Approve {
 
 /// A store holding `proj_db`, an allowed folder, and a face over both.
 fn rig(dir: &tempfile::TempDir, shape: impl FnOnce(HostConfig) -> HostConfig) -> (Face, PathBuf) {
+    rig_with(dir, Box::new(Approve), shape)
+}
+
+fn rig_with(
+    dir: &tempfile::TempDir,
+    approver: Box<dyn PlacementApprover>,
+    shape: impl FnOnce(HostConfig) -> HostConfig,
+) -> (Face, PathBuf) {
     let store = dir.path().join("s.secretant");
     let pw = SecretValue::from_string("pw".into());
     let cheap = KdfParams {
@@ -55,7 +63,7 @@ fn rig(dir: &tempfile::TempDir, shape: impl FnOnce(HostConfig) -> HostConfig) ->
             FileStore::open_with(&store, Unlock::Passphrase(&pw))
                 .map(|s| Box::new(s) as Box<dyn Store>)
         }),
-        Box::new(Approve),
+        approver,
     );
     (face, safe.join("db.secret"))
 }
@@ -98,4 +106,58 @@ fn a_failed_trail_append_fails_the_call_and_the_plain_record_is_still_written() 
     assert!(!out.exists(), "nothing was placed");
     let after = std::fs::read_to_string(&record).unwrap().lines().count();
     assert!(after > before, "the plain record is written all the same");
+}
+
+struct Answer(Decision);
+impl PlacementApprover for Answer {
+    fn approve(&self, _: &PlacementRequest) -> Decision {
+        self.0
+    }
+}
+
+#[test]
+fn each_refusal_of_the_approver_has_its_own_word() {
+    for (decision, word) in [
+        (Decision::Denied, "denied"),
+        (Decision::TimedOut, "timed-out"),
+        (Decision::Unavailable, "approval-unavailable"),
+    ] {
+        let dir = common::tempdir();
+        let (face, out) = rig_with(&dir, Box::new(Answer(decision)), |c| c);
+        let args = json!({"placements":[{"name":"proj_db","path":out.to_string_lossy()}]});
+        let got = face.call("deliver", &args)["placements"][0].clone();
+        assert_eq!(got["status"], word);
+        assert!(got["hint"].is_string());
+        assert!(!out.exists(), "{word}: nothing was placed");
+    }
+}
+
+#[cfg(feature = "stdio")]
+#[test]
+fn the_server_exits_at_start_on_a_store_it_cannot_open() {
+    let dir = common::tempdir();
+    // `rig` makes a store with a passphrase only: no operating-system wrap.
+    let _ = rig(&dir, |c| c);
+    for store in ["none.secretant", "s.secretant"] {
+        let host = json!({
+            "role": "lane-x", "prefixes": ["proj_"], "roots": [],
+            "store": dir.path().join(store),
+            "ledger": dir.path().join("ledger.json"),
+            "record": dir.path().join("record.jsonl"),
+        });
+        let cfg = dir.path().join("host.json");
+        std::fs::write(&cfg, host.to_string()).unwrap();
+        let o = std::process::Command::new(env!("CARGO_BIN_EXE_secretant-mcp"))
+            .arg("--config")
+            .arg(&cfg)
+            .stdin(std::process::Stdio::null())
+            .output()
+            .unwrap();
+        assert_eq!(o.status.code(), Some(1), "{store}");
+        assert!(
+            String::from_utf8_lossy(&o.stderr).contains("the store could not be opened"),
+            "{store}: {}",
+            String::from_utf8_lossy(&o.stderr)
+        );
+    }
 }
