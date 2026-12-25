@@ -51,7 +51,7 @@ Made 2026-12-25 by reading; nothing here was run for this list. Base: `9571ccc`.
 | 136 | 0.3.5 stops at open | hand |
 | 137 | `Unsupported` from a store that cannot delete | `a_store_that_does_not_implement_delete_says_unsupported` |
 | 141 | `SecretValue`: no `Display`/`Clone`/`Serialize`, silent `Debug`, wiped | `has_no_display_clone_or_serialize`, `debug_shows_nothing`, `a_secret_value_is_zero_when_freed_and_a_plain_vec_is_not` |
-| 142 | XChaCha20-Poly1305, Argon2id | **UNTESTED** (no test names the algorithms) |
+| 142 | XChaCha20-Poly1305, Argon2id | `a_store_opens_by_hand_with_argon2id_and_xchacha20_poly1305` (new, not yet run) |
 | 142 | wraps open one key; atomic writes; owner-only file | `adding_a_wrap_keeps_entries_and_the_same_data_key`, `a_reader_never_finds_the_file_absent_or_unreadable_while_another_handle_saves`, `store_file_is_owner_only_on_unix`, `store_file_acl_names_only_the_current_user` |
 | 143 | four error classes; timeout on open | `get_returns_the_value_and_not_found_is_its_own_class`, `wrong_unlock_is_denied_and_missing_or_damaged_store_is_unreachable`, `a_slow_open_times_out_within_the_bound` |
 | 143 | a timeout on **every** call (`get`, list) | `a_get_and_a_list_are_bounded_by_the_timeout_too` (new) |
@@ -72,9 +72,9 @@ Made 2026-12-25 by reading; nothing here was run for this list. Base: `9571ccc`.
 | `no-such-name`, `unsupported`, `record-failed`, `bad-request` | `no_value_in_any_response_log_or_record` |
 | `store-error` | `a_store_that_cannot_be_read_is_a_store_error_not_a_missing_name`, `a_store_that_cannot_be_opened_fails_the_whole_call_and_places_nothing` (d48) |
 | `denied` | `a_build_without_hello_denies_every_delivery`, `through_the_face_an_unplaced_process_delivers_nothing` |
-| `timed-out`, and `approval-unavailable` for an approver that answers so | **UNTESTED** (only "not placed" is asserted) |
+| `denied`, `timed-out`, `approval-unavailable` as the approver answers | `each_refusal_of_the_approver_has_its_own_word` (new, not yet run) |
 | `unreadable` from `verify_placement` for a name the store lacks | `verify_says_unreadable_for_a_name_the_store_lacks` (new) |
 | answer shape | `answers_have_the_shape_the_readme_shows` (d48) |
 | delivering twice | `delivering_twice_asks_again_and_answers_the_same` (d48) |
 | an unknown config key is refused; a cut or altered config does not start | `bad_invocations_fail_closed`, `a_host_config_cut_short_anywhere_is_refused_with_exit_1_and_says_it_is_not_valid`, `a_host_config_with_one_byte_changed_exits_1_without_starting` |
-| the server exits at start on a store it cannot open | **UNTESTED** |
+| the server exits at start on a store it cannot open | `the_server_exits_at_start_on_a_store_it_cannot_open` (new, feature `stdio`, not yet run) |

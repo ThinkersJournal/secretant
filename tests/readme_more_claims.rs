@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! README sentences listed as untested in `docs/CLAIMS.md`: a test is named for what the README promises.
 
+use chacha20poly1305::{
+    XChaCha20Poly1305, XNonce,
+    aead::{Aead, KeyInit, Payload},
+};
 use secretant::{
     FileStore, KdfParams, ReadConfig, ReadError, ReadUnlock, SecretReader, SecretValue, Store,
 };
@@ -141,4 +145,52 @@ fn a_get_and_a_list_are_bounded_by_the_timeout_too() {
 
     assert_eq!(short.get("db").err(), Some(ReadError::TimedOut));
     assert_eq!(short.list().err(), Some(ReadError::TimedOut));
+}
+
+fn unhex(v: &serde_json::Value) -> Vec<u8> {
+    let s = v.as_str().unwrap();
+    (0..s.len())
+        .step_by(2)
+        .map(|i| u8::from_str_radix(&s[i..i + 2], 16).unwrap())
+        .collect()
+}
+
+fn open_xchacha(key: &[u8], nonce: &[u8], aad: &[u8], sealed: &[u8]) -> Vec<u8> {
+    let c = XChaCha20Poly1305::new_from_slice(key).unwrap();
+    let n = XNonce::try_from(nonce).unwrap();
+    c.decrypt(&n, Payload { msg: sealed, aad }).unwrap()
+}
+
+/// Reads a store by hand, as `docs/FORMAT.md` says, with the two algorithms the README names.
+#[test]
+fn a_store_opens_by_hand_with_argon2id_and_xchacha20_poly1305() {
+    let dir = tempfile::tempdir().unwrap();
+    let (path, pw) = made(&dir);
+    FileStore::open(&path, &pw)
+        .unwrap()
+        .put("db", sv("one"), BTreeMap::new())
+        .unwrap();
+    let file: serde_json::Value = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+    let wrap = &file["wraps"][0];
+    let cost = |k: &str| u32::try_from(wrap["kdf"][k].as_u64().unwrap()).unwrap();
+    let params = argon2::Params::new(cost("m_kib"), cost("t"), cost("p"), Some(32)).unwrap();
+    let argon = argon2::Argon2::new(argon2::Algorithm::Argon2id, argon2::Version::V0x13, params);
+    let mut wrap_key = [0u8; 32];
+    argon
+        .hash_password_into(b"a long passphrase", &unhex(&wrap["salt"]), &mut wrap_key)
+        .unwrap();
+    let data_key = open_xchacha(
+        &wrap_key,
+        &unhex(&wrap["nonce"]),
+        b"secretant-1-wrap",
+        &unhex(&wrap["wrapped"]),
+    );
+    let plain = open_xchacha(
+        &data_key,
+        &unhex(&file["nonce"]),
+        b"secretant-1-data",
+        &unhex(&file["ciphertext"]),
+    );
+    let payload: serde_json::Value = serde_json::from_slice(&plain).unwrap();
+    assert_eq!(payload["entries"]["db"][0]["value"], "6f6e65");
 }
