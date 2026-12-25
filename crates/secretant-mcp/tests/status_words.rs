@@ -8,6 +8,8 @@ use secretant_mcp::{AllowRoot, Decision, Face, HostConfig, PlacementApprover, Pl
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 const FAST: KdfParams = KdfParams {
     m_kib: 8,
@@ -16,9 +18,11 @@ const FAST: KdfParams = KdfParams {
 };
 const CANARY: &str = "CANARY-words-7c40e1d2";
 
-struct Yes;
+/// Approves, and counts how often the person was asked.
+struct Yes(Arc<AtomicUsize>);
 impl PlacementApprover for Yes {
     fn approve(&self, _: &PlacementRequest) -> Decision {
+        self.0.fetch_add(1, Ordering::SeqCst);
         Decision::Approved
     }
 }
@@ -91,6 +95,7 @@ struct Rig {
     store: PathBuf,
     safe: PathBuf,
     face: Face,
+    asked: Arc<AtomicUsize>,
 }
 
 fn rig(mode: Mode) -> Rig {
@@ -119,6 +124,7 @@ fn rig(mode: Mode) -> Rig {
     )
     .unwrap();
     let opened = store.clone();
+    let asked = Arc::new(AtomicUsize::new(0));
     let face = Face::new(
         cfg,
         Box::new(move || {
@@ -130,13 +136,14 @@ fn rig(mode: Mode) -> Rig {
                 Mode::Flaky => Box::new(Flaky(s, std::cell::Cell::new(0))),
             })
         }),
-        Box::new(Yes),
+        Box::new(Yes(asked.clone())),
     );
     Rig {
         _dir: dir,
         store,
         safe,
         face,
+        asked,
     }
 }
 
@@ -316,4 +323,62 @@ fn a_name_deleted_and_put_again_verifies_as_version_gone() {
     assert!(hint.contains("deliver"), "{hint}");
     assert_eq!(word(&r.face, "deliver", &out), "placed");
     assert_eq!(word(&r.face, "verify_placement", &out), "in-sync");
+}
+
+#[test]
+fn delivering_twice_asks_again_and_answers_the_same() {
+    let r = rig(Mode::Plain);
+    let out = r.safe.join("db.secret");
+    let first = call(&r.face, "deliver", &out);
+    let bytes = std::fs::read(&out).unwrap();
+    let second = call(&r.face, "deliver", &out);
+    assert_eq!(first["status"], "placed");
+    assert_eq!(first["version"], 1);
+    assert_eq!(second, first);
+    assert_eq!(std::fs::read(&out).unwrap(), bytes);
+    assert_eq!(r.asked.load(Ordering::SeqCst), 2, "asked each time");
+    assert_eq!(word(&r.face, "verify_placement", &out), "in-sync");
+}
+
+#[test]
+fn a_store_that_cannot_be_opened_fails_the_whole_call_and_places_nothing() {
+    let r = rig(Mode::Plain);
+    let out = r.safe.join("db.secret");
+    std::fs::rename(&r.store, r.store.with_extension("moved")).unwrap();
+    let args = json!({"placements":[{"name":"proj_db","path":out.to_string_lossy()}]});
+    // Twice: retrying the same call does not help.
+    for _ in 0..2 {
+        for tool in ["list_names", "verify_placement", "deliver"] {
+            assert_eq!(
+                r.face.call(tool, &args),
+                json!({"error": "store-error"}),
+                "{tool}"
+            );
+        }
+        assert!(!out.exists(), "nothing was placed");
+    }
+}
+
+#[test]
+fn answers_have_the_shape_the_readme_shows() {
+    let r = rig(Mode::Plain);
+    let out = r.safe.join("db.secret");
+    let none = json!({"placements": []});
+    assert_eq!(r.face.call("verify_placement", &none), none);
+    assert_eq!(r.face.call("deliver", &none), none);
+    assert_eq!(r.face.call("ledger_read", &json!({})), json!({"rows": []}));
+    let missing = call(&r.face, "verify_placement", &out);
+    assert_eq!(missing["name"], "proj_db");
+    assert_eq!(missing["path"], out.to_string_lossy().as_ref());
+    assert_eq!(missing["status"], "missing");
+    assert!(missing["version"].is_null());
+    assert!(missing["hint"].is_string());
+    assert_eq!(word(&r.face, "deliver", &out), "placed");
+    let in_sync = call(&r.face, "verify_placement", &out);
+    assert!(in_sync["version"].is_null(), "a number only for `placed`");
+    assert!(in_sync.get("hint").is_none());
+    let rows = r.face.call("ledger_read", &json!({}));
+    assert_eq!(rows["rows"][0]["name"], "proj_db");
+    assert_eq!(rows["rows"][0]["version"], 1);
+    assert!(rows["rows"][0]["target"].is_string());
 }
