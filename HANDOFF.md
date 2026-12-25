@@ -24,7 +24,8 @@ Then (pm-assist, 2026-12-25): bring lane/secretant-d45 up to main (needs the aud
 
 ## Next, in order
 1. Finish the mutation record (above), STATUS counts to pm-ants.
-2a. Verify the advisory review comment on #81 (2026-12-24T03:52Z, 3 Low: plan `blocked` when get fails; claim test misses exit codes, drifted, loose-permissions; README line form for blocked/failed) and fix what holds, in a later PR. The comment mentions a private finding sent separately: ask pm-ants for it.
+2a. lane/secretant-d48 (off d45, worktree C:/Projects/secretant-wt-followup, local): fixes for the 3 Low in #81's review; fa39ecf tests then 6fd348f fixes, COMMITTED, NOT BUILT. After 01:30Z: see the tests red at fa39ecf, green at 6fd348f, then push; PR after #81 merges.
+2b. With #81's update from main, its fragment's last sentence becomes (pm-ants): "Earlier versions, including the published 0.3.9, reported `update` for a deleted entry and `drifted` for a version no longer in the store; those lines now say `blocked` and `version-gone`." Nothing more about it in public text.
 2. Not yet run: secretant-mcp `placed`/`in-sync`/`store-error`/"Delivering twice" (needs a `hello` build and a person's approval).
 3. Issues sweep and secretant-mcp dependency read weekly (both 2026-12-24: 0 open; all newest after d46).
 
