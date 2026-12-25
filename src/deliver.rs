@@ -618,6 +618,38 @@ mod tests {
     }
 
     #[test]
+    fn plan_says_blocked_when_the_entry_describes_but_cannot_be_read() {
+        struct NoRead(FileStore);
+        impl Store for NoRead {
+            fn put(
+                &mut self,
+                name: &str,
+                value: SecretValue,
+                metadata: BTreeMap<String, String>,
+            ) -> Result<u32, StoreError> {
+                self.0.put(name, value, metadata)
+            }
+            fn get(&self, _: &str) -> Result<SecretValue, StoreError> {
+                Err(StoreError::NotFound)
+            }
+            fn get_version(&self, name: &str, version: u32) -> Result<SecretValue, StoreError> {
+                self.0.get_version(name, version)
+            }
+            fn list(&self) -> Vec<String> {
+                self.0.list()
+            }
+            fn describe(&self, name: &str) -> Result<crate::store::EntryInfo, StoreError> {
+                self.0.describe(name)
+            }
+        }
+        let r = rig();
+        let ps = [r.file()];
+        let l = r.ledger();
+        let store = NoRead(r.store);
+        assert_eq!(plan(&store, &l, &ps), vec![(0, Action::Blocked)]);
+    }
+
+    #[test]
     fn delivered_files_are_owner_only_and_loosening_is_reported() {
         let r = rig();
         let ps = [r.file()];
