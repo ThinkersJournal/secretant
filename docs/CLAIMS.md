@@ -1,7 +1,7 @@
 # README claims and the tests that hold them
 
 Made 2026-12-25 by reading; nothing here was run for this list. Base: `9571ccc`. Tests on branches not yet in that base are marked
-(`d46`, `d48`: `lane/secretant-d46`, `-d48`; `new`: this branch, committed, not built). `L` is the line of `README.md` at the base.
+(`d46`, `d48`: `lane/secretant-d46`, `-d48`; `new`: this branch; the six passed at `4ca621b` and each failed by name under a deliberate break, 2026-12-25). `L` is the line of `README.md` at the base.
 
 **UNTESTED** means a test could hold the sentence and none does. **hand** means it needs a terminal, a shell or a release that CI does not have.
 
