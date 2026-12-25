@@ -218,4 +218,6 @@ Missed, by function:
 Both misses are in `state_of`, on the guard `v < info.latest && held == old` (`src/deliver.rs:349`); both survived the run.
 
 - `<` replaced with `<=`: judged equivalent by reading, not proven. With `v == latest` and equal bytes, the function has already returned `in-sync` or `loose-permissions`.
-- `&&` replaced with `||`: a gap in these tests. A hand edit of a file placed from an older version would read `stale`, not `drifted`. The test `deliver_exits_0_when_all_is_well_and_1_when_a_placement_is_not`, on `lane/secretant-d48` and not yet on `main`, fails by name under this change (hand-applied at `765ddf2`, 2026-12-25).
+- `&&` replaced with `||`: a gap in the tests of that run. A hand edit of a file placed from an older version would read `stale`, not `drifted`. The test `deliver_exits_0_when_all_is_well_and_1_when_a_placement_is_not` was added after the run; with the change hand-applied it fails by name (`verify` says `stale`, expected `drifted`; 2026-12-25).
+
+**Code new after #81** (the diff from `0059f128`): its Rust changes are all in tests, and `cargo mutants --workspace --list --in-diff` on it listed no mutants (the same command lists 25 on #81's diff), 2026-12-25.
