@@ -15,7 +15,7 @@ Rewritten 2026-12-24 by the lane. Current state only; history is in git.
 - Public-wording rule (PM): describe only new behaviour, except the one sentence the PM ordered in #81's fragment.
 
 ## WAIT
-WAIT: #82 merged | check: gh pr view 82 --repo ThinkersJournal/secretant --json state | wake: 2026-12-25T01:40:00Z
+WAIT: #82 merged | check: gh pr view 82 --repo ThinkersJournal/secretant --json state | wake: 2026-12-25T04:07:00Z
 Then (pm-assist, 2026-12-25): bring lane/secretant-d45 up to main (needs the auditant fix), re-run checks, [READY] again; #81 merges 2026-12-26T00:05Z as 0.3.12 at the earliest, d46 after it.
 
 ## Held
