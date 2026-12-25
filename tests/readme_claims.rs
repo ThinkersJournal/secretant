@@ -349,6 +349,43 @@ fn deliver_says_each_word_and_keeps_a_ledger_beside_the_manifest() {
 }
 
 #[test]
+fn deliver_exits_0_when_all_is_well_and_1_when_a_placement_is_not() {
+    let r = Run::new();
+    r.put("A", "one");
+    let target = r.path("out");
+    let manifest = r.path("manifest.json");
+    let body = serde_json::json!({"placements": [{"name": "A", "file": target}]});
+    std::fs::write(&manifest, body.to_string()).unwrap();
+    let run = |verb: &str, word: &str, code: i32| {
+        let o = r.cmd(&["deliver", verb, &manifest], "");
+        let got: Vec<String> = lines(&o)
+            .iter()
+            .map(|l| l.split([' ', ':']).nth(1).unwrap_or("").to_string())
+            .collect();
+        assert_eq!(got, [word], "{verb}");
+        assert_eq!(o.status.code(), Some(code), "{verb} {word}");
+    };
+
+    run("plan", "create", 0);
+    run("apply", "placed", 0);
+    run("plan", "unchanged", 0);
+    run("verify", "in-sync", 0);
+
+    r.put("A", "two");
+    run("verify", "stale", 1);
+    std::fs::write(&target, "edited by hand").unwrap();
+    run("verify", "drifted", 1);
+
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        run("apply", "placed", 0);
+        std::fs::set_permissions(&target, std::fs::Permissions::from_mode(0o644)).unwrap();
+        run("verify", "loose-permissions", 1);
+    }
+}
+
+#[test]
 fn a_deleted_name_is_blocked_at_plan_and_every_env_file_line_names_the_variable() {
     let r = Run::new();
     r.put("A", "one");
