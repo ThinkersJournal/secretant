@@ -24,7 +24,7 @@ Then: delete remote lane/secretant-d45 (verify absent with a control), remove C:
 ## Next, in order
 1. #81's mutation record is done, on d46: 25 mutants, 20 caught, 2 missed, 3 unviable. d47 is stacked on the old d46 commit ef8d02d: `git rebase --onto <d46 as merged> ef8d02d`.
 2a. lane/secretant-d48 (765ddf2, pushed, off bf1542a, worktree C:/Projects/secretant-wt-followup): fixes for the 3 Low in #81's review, secretant-mcp README claim tests, ROADMAP status line. 2026-12-25: control green (secretant lib/bins/cli/readme_claims, mcp status_words), five hand breaks each red by name, plan_blocked red at fa39ecf; `&&`->`||` at state_of is caught by deliver_exits_0. Still to run: clippy, the other test targets, `hello`. PR after #81 merges.
-2c. lane/secretant-d49 (pushed, off 9571ccc, worktree C:/Projects/secretant-wt-claims): docs/CLAIMS.md and nine claim tests, all verified 2026-12-25 with known-bads. fmt, clippy, full suite rc=0 at e0666b4; at b3b52f3 clippy rc=0 and the two readme_more_claims files green. PR after d46/d48; take main's deliver-blocked-lines.md fragment fix.
+2c. lane/secretant-d49 (336cd67, pushed, off 9571ccc, worktree C:/Projects/secretant-wt-claims): docs/CLAIMS.md and nine claim tests, all verified with known-bads; final gate 2026-12-25 fmt, clippy, full suite rc=0 at 336cd67. PR after d46/d48; take main's deliver-blocked-lines.md fragment fix.
 2. Claim tests for secretant-mcp `placed`/`in-sync` owner-only and the approval prompt itself still need a `hello` build and a person.
 3. Issues sweep and secretant-mcp dependency read weekly (both 2026-12-24: 0 open; all newest after d46).
 
