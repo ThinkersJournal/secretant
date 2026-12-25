@@ -15,7 +15,7 @@ Rewritten 2026-12-24 by the lane. Current state only; history is in git.
 - Public-wording rule (PM): describe only new behaviour, except the one sentence the PM ordered in #81's fragment.
 
 ## WAIT
-WAIT: #81 merged | check: gh pr view 81 --repo ThinkersJournal/secretant --json state | wake: 2026-12-25T00:20:00Z
+WAIT: #81 merged | check: gh pr view 81 --repo ThinkersJournal/secretant --json state | wake: 2026-12-25T01:40:00Z
 
 ## Held
 - `run_with_secret`: trigger is a user-request release with SecretRun (OneUse) on crates.io; owner consent lane. Rulings in docs/DESIGN-RUN-WITH-SECRET.md. No MCP tool until then.
@@ -23,6 +23,7 @@ WAIT: #81 merged | check: gh pr view 81 --repo ThinkersJournal/secretant --json 
 
 ## Next, in order
 1. Finish the mutation record (above), STATUS counts to pm-ants.
+2a. Verify the advisory review comment on #81 (2026-12-24T03:52Z, 3 Low: plan `blocked` when get fails; claim test misses exit codes, drifted, loose-permissions; README line form for blocked/failed) and fix what holds, in a later PR. The comment mentions a private finding sent separately: ask pm-ants for it.
 2. Not yet run: secretant-mcp `placed`/`in-sync`/`store-error`/"Delivering twice" (needs a `hello` build and a person's approval).
 3. Issues sweep and secretant-mcp dependency read weekly (both 2026-12-24: 0 open; all newest after d46).
 
