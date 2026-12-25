@@ -76,4 +76,5 @@ Made 2026-12-25 by reading; nothing here was run for this list. Base: `9571ccc`.
 | `unreadable` from `verify_placement` for a name the store lacks | **UNTESTED** |
 | answer shape | `answers_have_the_shape_the_readme_shows` (d48) |
 | delivering twice | `delivering_twice_asks_again_and_answers_the_same` (d48) |
-| an unknown or missing config key is refused; the server exits at start on a store it cannot open | `bad_invocations_fail_closed`, `a_host_config_with_one_byte_changed_exits_1_without_starting` |
+| an unknown config key is refused; a cut or altered config does not start | `bad_invocations_fail_closed`, `a_host_config_cut_short_anywhere_is_refused_with_exit_1_and_says_it_is_not_valid`, `a_host_config_with_one_byte_changed_exits_1_without_starting` |
+| the server exits at start on a store it cannot open | **UNTESTED** |
