@@ -24,8 +24,8 @@ Then: delete remote lane/secretant-d45 (verify absent with a control), remove C:
 
 ## Next, in order
 1. Finish the mutation record (above), STATUS counts to pm-ants.
-2a. lane/secretant-d48 (off bf1542a, worktree C:/Projects/secretant-wt-followup, local): fixes for the 3 Low in #81's review; fa39ecf tests (seen red) then 6fd348f fixes; green NOT run (withdrawn under the build trim). Gate before its PR, then push; PR after #81 merges.
-2. Not yet run: secretant-mcp `placed`/`in-sync`/`store-error`/"Delivering twice" (needs a `hello` build and a person's approval).
+2a. lane/secretant-d48 (off bf1542a, worktree C:/Projects/secretant-wt-followup, local): fixes for the 3 Low in #81's review (fa39ecf tests, seen red; 6fd348f fixes), 16a5c14 secretant-mcp README claim tests (no `hello` needed), ROADMAP status line. Only red has been run. Gate before its PR (the new tests seen red by a hand break), then push; PR after #81 merges.
+2. Claim tests for secretant-mcp `placed`/`in-sync` owner-only and the approval prompt itself still need a `hello` build and a person.
 3. Issues sweep and secretant-mcp dependency read weekly (both 2026-12-24: 0 open; all newest after d46).
 
 ## Rules that bite
