@@ -25,6 +25,7 @@ Then: delete remote lane/secretant-d45 (verify absent with a control), remove C:
 ## Next, in order
 1. Finish the mutation record (above), STATUS counts to pm-ants.
 2a. lane/secretant-d48 (off bf1542a, worktree C:/Projects/secretant-wt-followup, local): fixes for the 3 Low in #81's review (fa39ecf tests, seen red; 6fd348f fixes), 16a5c14 secretant-mcp README claim tests (no `hello` needed), ROADMAP status line. Only red has been run. Gate before its PR (the new tests seen red by a hand break), then push; PR after #81 merges.
+    Hand breaks to run at its gate (one at a time, each anchor occurs once at 765ddf2; see the named test fail): mcp lib.rs `self.approver.approve(&req)` -> `if req.path.exists() { Decision::Approved } else { .. }` (delivering_twice); mcp lib.rs `status(a, state_word(s[0].1), None)` -> `Some(1)` (answers_have_the_shape); mcp lib.rs deliver's opener `ToolError::StoreError` -> `ToolError::Io` (cannot_be_opened); main.rs `bad || st != State::InSync` -> `bad` (deliver_exits_0).
 2. Claim tests for secretant-mcp `placed`/`in-sync` owner-only and the approval prompt itself still need a `hello` build and a person.
 3. Issues sweep and secretant-mcp dependency read weekly (both 2026-12-24: 0 open; all newest after d46).
 
