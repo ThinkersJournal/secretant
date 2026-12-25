@@ -207,3 +207,15 @@ Missed, by function:
 ## Code new in #81 (2026-12-24, `81da645`)
 
 **Invalid run, no counts:** `cargo mutants --workspace --in-diff` on the Rust diff from `9f0863a` listed 25 mutants and tested none: the unmutated baseline did not finish in 600 s.
+
+**Run with counts:** `cargo mutants -p <package> --in-diff` on the same Rust diff, one package at a time, `--no-shuffle --jobs 1`, both profiles at `opt-level = 2`, after a timed unmutated baseline.
+
+| Package | Tests | Baseline | Limit per mutant | Mutants | Caught | Missed | Unviable |
+|---|---|---|---|---|---|---|---|
+| `secretant` | `--lib --bins --test cli --test readme_claims` | 137 s | 685 s | 18 | 13 | 2 | 3 |
+| `secretant-mcp` | `--lib --test status_words` | 3 s | 300 s | 7 | 7 | 0 | 0 |
+
+Both misses are in `state_of`, on the guard `v < info.latest && held == old` (`src/deliver.rs:349`); both survived the run.
+
+- `<` replaced with `<=`: judged equivalent by reading, not proven. With `v == latest` and equal bytes, the function has already returned `in-sync` or `loose-permissions`.
+- `&&` replaced with `||`: a gap in these tests. A hand edit of a file placed from an older version would read `stale`, not `drifted`. The test `deliver_exits_0_when_all_is_well_and_1_when_a_placement_is_not`, on `lane/secretant-d48` and not yet on `main`, fails by name under this change (hand-applied at `765ddf2`, 2026-12-25).
