@@ -362,7 +362,9 @@ pub fn plan(store: &dyn Store, ledger: &Ledger, placements: &[Placement]) -> Vec
         .map(|(i, p)| {
             let a = match state_of(store, ledger, p) {
                 State::InSync => Action::Unchanged,
-                _ if store.describe(&p.name).is_err() => Action::Blocked,
+                _ if store.describe(&p.name).is_err() || store.get(&p.name).is_err() => {
+                    Action::Blocked
+                }
                 _ if parent_missing(p.target.path()) => Action::Blocked,
                 State::Missing => Action::Create,
                 _ => Action::Update,

@@ -846,7 +846,7 @@ fn go(cli: Cli, ask: &mut dyn Ask) -> Result<ExitCode, Fail> {
                         let p = &placements[i];
                         let line = if a == Action::Blocked {
                             bad = true;
-                            let why = match s.describe(&p.name) {
+                            let why = match s.describe(&p.name).and_then(|_| s.get(&p.name)) {
                                 Err(e) => e.to_string(),
                                 Ok(_) => "the target's parent directory does not exist".to_string(),
                             };
