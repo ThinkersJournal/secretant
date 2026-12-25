@@ -7,7 +7,7 @@ Rewritten 2026-12-24 by the lane. Current state only; history is in git.
 - main 73c0f49 = 0.3.11 (#82, merged 2026-12-25T05:48Z; its branch and worktree are gone). Newest publish: 0.3.9.
 - PR #81 (lane/secretant-d45, head 0059f128; worktree C:/Projects/secretant-wt-d45): CI 11/11, new [READY] sent 2026-12-25 18:17Z. Merges 2026-12-26T00:05Z as 0.3.12 at the earliest; then delete the remote branch and the worktree, and do d46.
 - On the d47 rebase drop 93daf90 and 115849f and their fragment sentences (both are in main through #82).
-- lane/secretant-d46 (pushed, stacked on 81da645): README claim tests (all seen red), README fixes, trial record, fragment changelog.d/readme-claims-tests.md. After #81 merges: delete its remote branch, `git rebase --onto origin/main 81da645`, gate (fmt, clippy, test), PR. Trial rebase onto d45 (2026-12-25): one conflict, crates/secretant-mcp/Cargo.toml at 27761df; keep tokio 1.55.0, auditant 0.7.1, redactant 0.1.25; then `cargo metadata --locked` and check-fragment pass.
+- lane/secretant-d46-on-81 (00c567a, pushed, REBASED NOT BUILT, on #81's head 0059f128; original lane/secretant-d46 d23bb7e): README claim tests, README fixes, trial and mutation records, rmcp 3.17.0 + tokio 1.55.0. After #81 merges: `git rebase --onto origin/main 0059f128 lane/secretant-d46-on-81` in a temporary worktree (the conflict is already resolved), gate, PR (body draft in scratchpad d46-pr-body.md), delete both d46 branches after merge.
 - lane/secretant-d47 (pushed, two fixes at 65164d1, then the repin, stacked on d46's ef8d02d): two hint fixes (pm-ants task), tests seen red then green; fragment changelog.d/no-terminal-and-denied-hints.md. PR in a later window after d46's. Gate passed at 65164d1 with and without `hello`. Its touched lines still need a mutation run. Also carries the redactant 0.1.25 repin (pm-ants task), gated the same way.
 - d47 also has auditant 0.7.1 and rpassword 8.0.0 bumps: fmt and clippy (all features) passed at 0219dee (2026-12-25); tests NOT run (PM build trim). Run them in d47's PR window, after the rebase. Then [STATUS] dep rows to pm-ants (7 rows: redactant x2 = #82; rmcp, tokio x2 = d46; auditant, rpassword = d47).
 - Worktree secretant-wt-lane holds untracked .releaseant/ and supertool (ask before removing).
@@ -15,14 +15,14 @@ Rewritten 2026-12-24 by the lane. Current state only; history is in git.
 
 ## WAIT
 WAIT: #81 merged | check: gh pr view 81 --repo ThinkersJournal/secretant --json state | wake: 2026-12-26T00:20:00Z
-Then: delete remote lane/secretant-d45 (verify absent with a control), remove C:/Projects/secretant-wt-d45, `git rebase --onto origin/main 81da645` for d46.
+Then: delete remote lane/secretant-d45 (verify absent with a control), remove C:/Projects/secretant-wt-d45, and do d46 as above.
 
 ## Held
 - `run_with_secret`: trigger is a user-request release with SecretRun (OneUse) on crates.io; owner consent lane. Rulings in docs/DESIGN-RUN-WITH-SECRET.md. No MCP tool until then.
 - ROADMAP row 8 remainder waits on the Humboldt installer owner.
 
 ## Next, in order
-1. #81's mutation record is done and committed on d46 (d23bb7e): 25 mutants, 20 caught, 2 missed, 3 unviable. d46's head moved from ef8d02d to d23bb7e, so for d47 the rebase base is still ef8d02d: `git rebase --onto <new d46> ef8d02d`.
+1. #81's mutation record is done, on d46: 25 mutants, 20 caught, 2 missed, 3 unviable. d47 is stacked on the old d46 commit ef8d02d: `git rebase --onto <d46 as merged> ef8d02d`.
 2a. lane/secretant-d48 (765ddf2, pushed, off bf1542a, worktree C:/Projects/secretant-wt-followup): fixes for the 3 Low in #81's review, secretant-mcp README claim tests, ROADMAP status line. 2026-12-25: control green (secretant lib/bins/cli/readme_claims, mcp status_words), five hand breaks each red by name, plan_blocked red at fa39ecf; `&&`->`||` at state_of is caught by deliver_exits_0. Still to run: clippy, the other test targets, `hello`. PR after #81 merges.
 2c. lane/secretant-d49 (pushed, off 9571ccc, worktree C:/Projects/secretant-wt-claims): docs/CLAIMS.md and nine claim tests, all verified 2026-12-25 with known-bads. fmt, clippy, full suite rc=0 at e0666b4; at b3b52f3 clippy rc=0 and the two readme_more_claims files green. PR after d46/d48; take main's deliver-blocked-lines.md fragment fix.
 2. Claim tests for secretant-mcp `placed`/`in-sync` owner-only and the approval prompt itself still need a `hello` build and a person.
