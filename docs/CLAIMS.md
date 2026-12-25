@@ -54,10 +54,10 @@ Made 2026-12-25 by reading; nothing here was run for this list. Base: `9571ccc`.
 | 142 | XChaCha20-Poly1305, Argon2id | **UNTESTED** (no test names the algorithms) |
 | 142 | wraps open one key; atomic writes; owner-only file | `adding_a_wrap_keeps_entries_and_the_same_data_key`, `a_reader_never_finds_the_file_absent_or_unreadable_while_another_handle_saves`, `store_file_is_owner_only_on_unix`, `store_file_acl_names_only_the_current_user` |
 | 143 | four error classes; timeout on open | `get_returns_the_value_and_not_found_is_its_own_class`, `wrong_unlock_is_denied_and_missing_or_damaged_store_is_unreachable`, `a_slow_open_times_out_within_the_bound` |
-| 143 | a timeout on **every** call (`get`, list) | **UNTESTED** |
+| 143 | a timeout on **every** call (`get`, list) | `a_get_and_a_list_are_bounded_by_the_timeout_too` (new) |
 | 147 | no tool returns a value | `no_value_in_any_response_log_or_record` |
 | 147 | the audit trail: chained, what it records | `calls_are_chained_verify_and_hold_no_value`, `a_record_changed_in_place_makes_the_chain_fail_to_verify` |
-| 147 | a failed trail append fails the call | **UNTESTED** |
+| 147 | a failed trail append fails the call; the plain record is still written | `a_failed_trail_append_fails_the_call_and_the_plain_record_is_still_written` (new, feature `audit`) |
 | 158 | a second writer is refused | `a_handle_that_is_out_of_date_is_refused_and_the_other_entry_is_kept` |
 | 164 | package count; no HTTP or TLS crate | `the_default_dependency_tree_has_the_number_of_packages_the_readme_gives` (d46), CI job "Default build has no HTTP or TLS stack" |
 
@@ -73,7 +73,7 @@ Made 2026-12-25 by reading; nothing here was run for this list. Base: `9571ccc`.
 | `store-error` | `a_store_that_cannot_be_read_is_a_store_error_not_a_missing_name`, `a_store_that_cannot_be_opened_fails_the_whole_call_and_places_nothing` (d48) |
 | `denied` | `a_build_without_hello_denies_every_delivery`, `through_the_face_an_unplaced_process_delivers_nothing` |
 | `timed-out`, and `approval-unavailable` for an approver that answers so | **UNTESTED** (only "not placed" is asserted) |
-| `unreadable` from `verify_placement` for a name the store lacks | **UNTESTED** |
+| `unreadable` from `verify_placement` for a name the store lacks | `verify_says_unreadable_for_a_name_the_store_lacks` (new) |
 | answer shape | `answers_have_the_shape_the_readme_shows` (d48) |
 | delivering twice | `delivering_twice_asks_again_and_answers_the_same` (d48) |
 | an unknown config key is refused; a cut or altered config does not start | `bad_invocations_fail_closed`, `a_host_config_cut_short_anywhere_is_refused_with_exit_1_and_says_it_is_not_valid`, `a_host_config_with_one_byte_changed_exits_1_without_starting` |
