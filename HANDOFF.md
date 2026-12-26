@@ -22,7 +22,7 @@ Held by pm-assist to 12-27T00:05Z (second PR of the day). Then: clean up as abov
 
 ## Next, in order
 1. #81's mutation record is done, on d46: 25 mutants, 20 caught, 2 missed, 3 unviable. d47 is stacked on the old d46 commit ef8d02d: `git rebase --onto <d46 as merged> ef8d02d`.
-2a. d48 is now lane/secretant-d48-on-83 (f173de0, on #83's head, worktree C:/Projects/secretant-wt-followup): fixes for the 3 Low in #81's review, secretant-mcp README claim tests, ROADMAP status line. Gate 2026-12-26 at f173de0: fmt, clippy, full suite with hello rc=0. Delete old lane/secretant-d48 after its PR merges.
+2a. d48 is now lane/secretant-d48-on-83 (f173de0, on #83's head, worktree C:/Projects/secretant-wt-followup): fixes for the 3 Low in #81's review, secretant-mcp README claim tests, ROADMAP status line. Gate 2026-12-26 at f173de0: fmt, clippy, full suite with hello rc=0; mutation run 8 = 6 caught, 2 unviable, recorded at a186243 (docs only since). Delete old lane/secretant-d48 after its PR merges.
 2c. lane/secretant-d49 (336cd67, pushed, off 9571ccc, worktree C:/Projects/secretant-wt-claims): docs/CLAIMS.md and nine claim tests, all verified with known-bads; final gate 2026-12-25 fmt, clippy, full suite rc=0 at 336cd67. PR after d46/d48; take main's deliver-blocked-lines.md fragment fix.
 2. Claim tests for secretant-mcp `placed`/`in-sync` owner-only and the approval prompt itself still need a `hello` build and a person.
 3. Issues sweep and secretant-mcp dependency read weekly (both 2026-12-24: 0 open; all newest after d46).
