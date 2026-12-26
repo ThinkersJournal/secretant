@@ -30,6 +30,11 @@ Smallest set that lets ConfigurAnt publish its adapter (rows 1-3) and lets the H
 | 12 | Atomic replace on save (asked for by webservant) | 11; 2026-12-17: decided (a), atomic replace: a save copies the current file to `.prev`, then moves the new file over the live path in one rename, so a concurrent reader sees the old file or the new one; test `a_reader_never_finds_the_file_absent_or_unreadable_while_another_handle_saves` (reader opens in a loop while another handle saves in a loop). Two simultaneous savers can still race; `Changed` catches a stale handle, as stated at `save` |
 | 13 | Run the `hello` tests in CI | 12; 2026-12-18: they already use a fake consent channel (no person, no terminal) and pass here on Windows with `--features hello`; done (#70): the CI step runs `stdio,audit,hello` on ubuntu-latest and windows-latest, so a change to `hello.rs` is tested on every push; the matrix has no macOS runner, which the `hello` tests do not need |
 | 14 | A refusal says what to change | 13; 2026-12-18: a short-name path got only `bad-path` (hand-run with a short `TEMP`); every non-success status now carries a fixed `hint` sentence, `crates/secretant-mcp/README.md` lists all 20 words, the tool description names the path rule; tests: `tests/status_words.rs` |
+| 15 | Setting `policy.rotate_by_days`: `doctor` warns about each entry not changed for that many days (DESIGN 6.1 `rotate_by` default horizons) | 7, 10; `tests/rotate_by.rs`, red first |
+| 16 | Setting `keywrap.methods`: which wraps `init` adds when no flag says (DESIGN 6.1) | 10; adding an OS or recovery wrap from ambient configuration weakens a store, so the design of the default needs a ruling first |
+| 17 | Setting `delivery.targets`: named targets a manifest can refer to (DESIGN 6.1) | 5, 10 |
+| 18 | Setting `retire_after`: drop old versions after a time (DESIGN 6.1) | 10, 15; destroys data, so off by default and never on read |
+| 19 | Setting `egress.allow` with the test DESIGN section 2 asks for (no outbound call except to a named target) | 6, 10 |
 
 ## NOT in v1
 
