@@ -225,3 +225,7 @@ Both misses are in `state_of`, on the guard `v < info.latest && held == old` (`s
 ## Deliver plan and an entry that cannot be read (2026-12-26, `f173de0`)
 
 `cargo mutants -p secretant --in-diff` on the Rust diff from `9ef7d29`, `--no-shuffle --jobs 1`, both profiles at `opt-level = 2`, tests `--lib --bins --test cli --test readme_claims`, unmutated baseline 103 s, limit 515 s per mutant: 8 mutants, 6 caught, 0 missed, 2 unviable.
+
+## Bundle passphrase message and the `denied` hint (2026-12-26, `fed49ef`)
+
+`cargo mutants --in-diff` on the Rust diff from `e4e4a9a`, `--no-shuffle --jobs 1`, both profiles at `opt-level = 2`, 9 mutants. `secretant` (`--lib --bins --test cli --test readme_claims`, baseline 75 s): 2 mutants, both unviable. `secretant-mcp` (`--lib --test status_words`), 7 mutants run twice because `hint` branches on `cfg!(feature = "hello")`: without `hello` 6 caught, 1 missed; with `--features hello` 5 caught, 2 missed. Each of the 7 is caught in one of the two builds. The 3 misses are equivalent in the build that missed them, by reading: without `hello` the guard is already `false`; with it the guard is already `true`, and the second `"denied"` arm cannot be reached.
