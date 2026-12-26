@@ -25,6 +25,12 @@ description = "doctor warns about each entry not changed for this many days; uns
 env = "SECRETANT_ROTATE_BY_DAYS"
 
 [[value]]
+key = "keywrap.methods"
+type = "string"
+description = "the ways a new store may be opened (passphrase, recovery, os); init refuses any other and adds none itself; unset allows all"
+env = "SECRETANT_KEYWRAP_METHODS"
+
+[[value]]
 key = "unlock.passphrase"
 type = "string"
 secret = true
