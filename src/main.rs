@@ -427,11 +427,46 @@ fn api_base(
         let url = raw.to_str().and_then(loopback_http_url).ok_or(Fail::Text(
             "the test API address must be http on localhost; nothing was sent",
         ))?;
+        egress_allows(&env, host_of(url))?;
         return Ok(worker.with_base_url(url));
     }
-    #[cfg(not(feature = "test-base-url"))]
-    let _ = env;
+    egress_allows(&env, "api.cloudflare.com")?;
     Ok(worker)
+}
+
+/// The setting `egress.allow`, from `SECRETANT_EGRESS_ALLOW`: the hosts this command may call,
+/// separated by commas. Unset allows the host the command would call anyway; a list without it,
+/// an empty list included, refuses before the store is opened.
+#[cfg(feature = "cloudflare")]
+fn egress_allows(
+    env: &impl Fn(&str) -> Option<std::ffi::OsString>,
+    host: &str,
+) -> Result<(), Fail> {
+    let Some(list) = env("SECRETANT_EGRESS_ALLOW") else {
+        return Ok(());
+    };
+    let listed = list
+        .to_str()
+        .ok_or(Fail::Usage)?
+        .split(',')
+        .any(|h| h.trim().eq_ignore_ascii_case(host));
+    if listed {
+        Ok(())
+    } else {
+        Err(Fail::Text(
+            "SECRETANT_EGRESS_ALLOW does not list the host this command would call; nothing was sent",
+        ))
+    }
+}
+
+/// The host of a URL that [`loopback_http_url`] accepted.
+#[cfg(feature = "test-base-url")]
+fn host_of(url: &str) -> &str {
+    let authority = url["http://".len()..].split('/').next().unwrap_or("");
+    match authority.find(']') {
+        Some(end) => &authority[..=end],
+        None => authority.split(':').next().unwrap_or(""),
+    }
 }
 
 /// `s` if it is `http://` followed by host `localhost`, `127.0.0.1` or `[::1]` (and optionally a

@@ -31,6 +31,12 @@ description = "the ways a new store may be opened (passphrase, recovery, os); in
 env = "SECRETANT_KEYWRAP_METHODS"
 
 [[value]]
+key = "egress.allow"
+type = "string"
+description = "the hosts secretant cloudflare may call, comma separated; unset allows its one host"
+env = "SECRETANT_EGRESS_ALLOW"
+
+[[value]]
 key = "unlock.passphrase"
 type = "string"
 secret = true
