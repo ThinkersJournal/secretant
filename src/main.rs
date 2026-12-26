@@ -1490,4 +1490,23 @@ mod rotate_by_tests {
         assert_eq!(overdue(&s, 2, written + 172_799), Vec::<String>::new());
         assert_eq!(overdue(&s, 2, written + 172_800), ["a"]);
     }
+
+    #[test]
+    fn the_clock_doctor_counts_ages_from_is_the_systems() {
+        let system = || {
+            let since = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH);
+            since.unwrap().as_secs()
+        };
+        let before = system();
+        let got = now_unix();
+        assert!((before..=system()).contains(&got), "{got}");
+    }
+
+    #[cfg(feature = "test-base-url")]
+    #[test]
+    fn the_host_egress_is_checked_against_is_the_urls_without_port_or_path() {
+        assert_eq!(host_of("http://127.0.0.1:8080/client/v4"), "127.0.0.1");
+        assert_eq!(host_of("http://localhost"), "localhost");
+        assert_eq!(host_of("http://[::1]:9/x"), "[::1]");
+    }
 }
