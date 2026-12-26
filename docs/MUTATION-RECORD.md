@@ -241,3 +241,7 @@ The 7 `secretant-mcp` mutants are the same in both builds; each is caught in at 
 - without `hello`, `crates/secretant-mcp/src/lib.rs:584` guard `cfg!(feature = "hello")` replaced with `false`: the guard is already false in that build.
 - with `hello`, `crates/secretant-mcp/src/lib.rs:584` the same guard replaced with `true`: the guard is already true in that build.
 - with `hello`, `crates/secretant-mcp/src/lib.rs:585` match arm `"denied"` deleted: the guarded arm above always takes `denied` first in that build.
+
+## `check_backup` after #79 (2026-12-26, `6d81028`)
+
+`cargo mutants -p secretant -f src/maintain.rs --re check_backup --no-shuffle --jobs 1`, both profiles at `opt-level = 2`, tests `--lib --test delete --test flipped_bytes --test readme_claims --test cli`, unmutated baseline 82 s: 5 mutants = 4 caught + 1 unviable + 0 missed.
