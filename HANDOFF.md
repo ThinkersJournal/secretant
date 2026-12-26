@@ -14,7 +14,7 @@ Rewritten 2026-12-24 by the lane. Current state only; history is in git.
 - Public-wording rule (PM): describe only new behaviour, except the one sentence the PM ordered in #81's fragment.
 
 ## WAIT
-WAIT: #81 merged | check: gh pr view 81 --repo ThinkersJournal/secretant --json state | wake: 2026-12-26T00:20:00Z
+WAIT: #81 merged | check: gh pr view 81 --repo ThinkersJournal/secretant --json state | wake: 2026-12-26T01:21:00Z
 Then: delete remote lane/secretant-d45 (verify absent with a control), remove C:/Projects/secretant-wt-d45, and do d46 as above.
 
 ## Held
