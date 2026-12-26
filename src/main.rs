@@ -312,6 +312,34 @@ fn rotate_by_days() -> Result<Option<u64>, Fail> {
     }
 }
 
+/// The setting `keywrap.methods`, from `SECRETANT_KEYWRAP_METHODS`: the ways a new store may be
+/// opened. It only restricts `init`, which always makes a passphrase wrap and makes the others only
+/// when a flag asks. Unset allows everything.
+fn allowed_by_keywrap_methods(recovery: bool, os: bool) -> Result<(), Fail> {
+    let list = match std::env::var("SECRETANT_KEYWRAP_METHODS") {
+        Ok(v) => v,
+        Err(std::env::VarError::NotPresent) => return Ok(()),
+        Err(_) => return Err(Fail::Usage),
+    };
+    let methods: Vec<&str> = list.split(',').map(str::trim).collect();
+    if methods
+        .iter()
+        .any(|m| !["passphrase", "recovery", "os"].contains(m))
+    {
+        return Err(Fail::Usage);
+    }
+    let wanted = [("passphrase", true), ("recovery", recovery), ("os", os)];
+    if wanted
+        .iter()
+        .any(|(name, asked)| *asked && !methods.contains(name))
+    {
+        return Err(Fail::Text(
+            "SECRETANT_KEYWRAP_METHODS does not allow that way of opening the store; nothing was created",
+        ));
+    }
+    Ok(())
+}
+
 fn now_unix() -> u64 {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
@@ -599,6 +627,7 @@ fn go(cli: Cli, ask: &mut dyn Ask) -> Result<ExitCode, Fail> {
             recovery: want_recovery,
             add_os: want_os,
         } => {
+            allowed_by_keywrap_methods(want_recovery, want_os)?;
             let pass = match how {
                 How::Passphrase => nonempty(input.line()?)?,
                 How::Env => env_passphrase()?,
