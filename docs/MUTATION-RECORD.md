@@ -228,4 +228,16 @@ Both misses are in `state_of`, on the guard `v < info.latest && held == old` (`s
 
 ## Bundle passphrase message and the `denied` hint (2026-12-26, `fed49ef`)
 
-`cargo mutants --in-diff` on the Rust diff from `e4e4a9a`, `--no-shuffle --jobs 1`, both profiles at `opt-level = 2`, 9 mutants. `secretant` (`--lib --bins --test cli --test readme_claims`, baseline 75 s): 2 mutants, both unviable. `secretant-mcp` (`--lib --test status_words`), 7 mutants run twice because `hint` branches on `cfg!(feature = "hello")`: without `hello` 6 caught, 1 missed; with `--features hello` 5 caught, 2 missed. Each of the 7 is caught in one of the two builds. The 3 misses are equivalent in the build that missed them, by reading: without `hello` the guard is already `false`; with it the guard is already `true`, and the second `"denied"` arm cannot be reached.
+`cargo mutants --in-diff` on the Rust diff from `e4e4a9a`, `--no-shuffle --jobs 1`, both profiles at `opt-level = 2`. Overall: 9 mutants = 7 caught + 2 unviable + 0 missed. An unviable mutant did not compile and is not a detection.
+
+| Package | Build | Baseline | Mutants | Caught | Missed | Unviable |
+|---|---|---|---|---|---|---|
+| `secretant` (`--lib --bins --test cli --test readme_claims`) | default | 75 s | 2 | 0 | 0 | 2 |
+| `secretant-mcp` (`--lib --test status_words`) | without `hello` | 5 s | 7 | 6 | 1 | 0 |
+| `secretant-mcp` (`--lib --test status_words`) | `--features hello` | 3 s | 7 | 5 | 2 | 0 |
+
+The 7 `secretant-mcp` mutants are the same in both builds; each is caught in at least one. Per-build misses, all in `hint`, each equivalent in the build that missed it, reasoned, not proven:
+
+- without `hello`, `crates/secretant-mcp/src/lib.rs:584` guard `cfg!(feature = "hello")` replaced with `false`: the guard is already false in that build.
+- with `hello`, `crates/secretant-mcp/src/lib.rs:584` the same guard replaced with `true`: the guard is already true in that build.
+- with `hello`, `crates/secretant-mcp/src/lib.rs:585` match arm `"denied"` deleted: the guarded arm above always takes `denied` first in that build.
