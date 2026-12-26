@@ -13,8 +13,8 @@ Rewritten 2026-12-24 by the lane. Current state only; history is in git.
 - Public-wording rule (PM): describe only new behaviour, except the one sentence the PM ordered in #81's fragment.
 
 ## WAIT
-WAIT: #83 merged | check: gh pr view 83 --repo ThinkersJournal/secretant --json state | wake: 2026-12-26T06:23:00Z
-Then: clean up as above, rebase d48 onto main (drop its deliver_exits_0 copy), run its remaining checks, open its PR.
+WAIT: #83 merged | check: gh pr view 83 --repo ThinkersJournal/secretant --json state | wake: 2026-12-27T00:17:00Z
+Held by pm-assist to 12-27T00:05Z (second PR of the day). Then: clean up as above, `git rebase --onto origin/main 9ef7d29 lane/secretant-d48-on-83`, open its PR if its gate passed.
 
 ## Held
 - `run_with_secret`: trigger is a user-request release with SecretRun (OneUse) on crates.io; owner consent lane. Rulings in docs/DESIGN-RUN-WITH-SECRET.md. No MCP tool until then.
@@ -22,7 +22,7 @@ Then: clean up as above, rebase d48 onto main (drop its deliver_exits_0 copy), r
 
 ## Next, in order
 1. #81's mutation record is done, on d46: 25 mutants, 20 caught, 2 missed, 3 unviable. d47 is stacked on the old d46 commit ef8d02d: `git rebase --onto <d46 as merged> ef8d02d`.
-2a. lane/secretant-d48 (765ddf2, pushed, off bf1542a, worktree C:/Projects/secretant-wt-followup): fixes for the 3 Low in #81's review, secretant-mcp README claim tests, ROADMAP status line. 2026-12-25: control green (secretant lib/bins/cli/readme_claims, mcp status_words), five hand breaks each red by name, plan_blocked red at fa39ecf; `&&`->`||` at state_of is caught by deliver_exits_0. Still to run: clippy, the other test targets, `hello`. PR after #81 merges.
+2a. d48 is now lane/secretant-d48-on-83 (f173de0, on #83's head, worktree C:/Projects/secretant-wt-followup): fixes for the 3 Low in #81's review, secretant-mcp README claim tests, ROADMAP status line. Full gate running 2026-12-26 (scratchpad d48-gate.log). Delete old lane/secretant-d48 after its PR merges.
 2c. lane/secretant-d49 (336cd67, pushed, off 9571ccc, worktree C:/Projects/secretant-wt-claims): docs/CLAIMS.md and nine claim tests, all verified with known-bads; final gate 2026-12-25 fmt, clippy, full suite rc=0 at 336cd67. PR after d46/d48; take main's deliver-blocked-lines.md fragment fix.
 2. Claim tests for secretant-mcp `placed`/`in-sync` owner-only and the approval prompt itself still need a `hello` build and a person.
 3. Issues sweep and secretant-mcp dependency read weekly (both 2026-12-24: 0 open; all newest after d46).
