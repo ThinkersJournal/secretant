@@ -153,3 +153,9 @@ From reading alone (unverified): the library example needs a hidden `fn main` wr
 **Result.** Compiled and ran on the first try: the deleted record showed `DROP`, last version 1; `get` of the deleted name was `NotFound`; the second handle's save was refused with `Changed` and the retry worked; the already-open reader saw the later write.
 
 **Had to guess** (each guess was right): the signatures of `delete` and `deleted`; the record type and its fields; the reader's error type and list method; whether an open reader sees later writes; what `put` and `list` return; that `Store` has to be imported. **Also read as wrong:** "the two lines starting `# `" where the example has four. **Changed:** the record's type and fields, the reader's error type, list method and sight of later writes, and the line count.
+
+## 2026-12-26: published versions, and a reader round on the command line
+
+**Published versions.** A scratch crate per published `secretant` version (0.0.0, 0.0.2, 0.1.5, 0.2.1, 0.2.4, 0.2.6, 0.2.18, 0.2.28, 0.3.0, 0.3.5, 0.3.9; newest 0.3.9), each pinned with `=` from crates.io: `cargo check` exit 0 for every one, and for the control `serde =1.0.230`.
+
+**Reader round.** A fresh Sonnet agent with only `README.md` and a binary built from `a186243` (not published) ran the command-line tasks; nothing needing a terminal, the library, `cloudflare` or `secretant-mcp` was tried, and only on Windows. **Contradicted, verified:** `--passphrase-env NAME` in one note: with a name the command exits 2 and creates no store. **Had to guess, then stated:** `MSYS_NO_PATHCONV=1` also stops the rewrite of the store path (verified); which lines make `deliver plan` exit 1. **Left as they are:** how long an unlock takes (the trial used a debug build), relative paths in a manifest, the output of `import --apply`.
