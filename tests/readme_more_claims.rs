@@ -194,3 +194,43 @@ fn a_store_opens_by_hand_with_argon2id_and_xchacha20_poly1305() {
     let payload: serde_json::Value = serde_json::from_slice(&plain).unwrap();
     assert_eq!(payload["entries"]["db"][0]["value"], "6f6e65");
 }
+
+#[test]
+fn a_delete_record_gives_the_time_of_the_delete_in_unix_seconds() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("s.secretant");
+    let pass = sv(PASS);
+    FileStore::create_with_params(&path, &pass, FAST).unwrap();
+    let mut s = FileStore::open(&path, &pass).unwrap();
+    s.put("A", sv("one"), BTreeMap::new()).unwrap();
+    let now = || {
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_secs()
+    };
+    let before = now();
+    s.delete("A").unwrap();
+    let after = now();
+    let gone = s.deleted();
+    let at = gone[0].at;
+    assert!((before..=after).contains(&at), "{before} {at} {after}");
+    let o = run(&path, &["list", "--deleted"]);
+    assert!(o.status.success());
+    assert_eq!(
+        String::from_utf8_lossy(&o.stdout).trim_end(),
+        format!("A deleted (last version 1, at {at})")
+    );
+}
+
+#[test]
+fn passphrase_env_takes_no_name() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("s.secretant");
+    let o = run(&path, &["SECRETANT_PASSPHRASE", "init"]);
+    assert_eq!(o.status.code(), Some(2));
+    assert!(!path.exists());
+    let o = run(&path, &["init"]);
+    assert_eq!(o.status.code(), Some(0));
+    assert!(path.exists());
+}
