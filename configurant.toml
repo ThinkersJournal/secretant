@@ -19,6 +19,12 @@ env = "SECRETANT_STORE"
 flag = "--store"
 
 [[value]]
+key = "policy.rotate_by_days"
+type = "integer"
+description = "doctor warns about each entry not changed for this many days; unset is off"
+env = "SECRETANT_ROTATE_BY_DAYS"
+
+[[value]]
 key = "unlock.passphrase"
 type = "string"
 secret = true
