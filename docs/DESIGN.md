@@ -196,6 +196,8 @@ CireSnave's requirement 3, verbatim:
 | `rotate_by` default horizons, `retire_after` for old versions | policy |
 | `egress.allow` | the deny-by-default network list from section 2 |
 
+As built (2026-12-26), `egress.allow` (`SECRETANT_EGRESS_ALLOW`) is narrower than section 2's "deny-by-default": it limits where `secretant cloudflare` may send, unset changes nothing, the library calls do not read it, and it is not a firewall. Deny-by-default is not built because the only outbound call today goes to one fixed host, and only when the owner runs that command with a manifest naming the account and Worker; refusing it until a second setting is made would not narrow where a value can go.
+
 ConfigurAnt's rules apply to this schema: unknown keys refused, types checked, every setting explained by `describe`/`explain`, a front end available (CLI/env, TUI, GUI per `CONFIGURANT-SPEC.md`).
 
 ### 6.2 What is never a setting
