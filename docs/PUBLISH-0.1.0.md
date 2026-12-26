@@ -91,7 +91,7 @@ Row 6 has **never been run against the real Cloudflare API**: the lane has no to
 
 **Decided (PM, 2026-11-12):** 0.1.0 waits for ONE live run, which the PM does (scratch Worker, dummy values), recording the result and the request ids here. If the PM cannot get a token with the right scope (`Workers Scripts Write`), the PM tells the lane and 0.1.0 ships with the limit stated (the PM's call then). Until a live run is recorded, the changelog and README say "fake-API tested only" for Cloudflare delivery.
 
-Live run record: not done. `<date, Worker, request ids, result>`
+Live run record: done on 2026-12-26 with 0.3.12, after 0.1.0 had shipped with the limit stated: `plan`, `apply` and `verify` against one throwaway Worker with dummy values, all as expected. Request ids were not kept. What was not run is listed in the README.
 
 ## 10. Order of the "After v1" rows (ROADMAP rows 7 to 11)
 
