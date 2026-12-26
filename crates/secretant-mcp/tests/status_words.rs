@@ -227,6 +227,7 @@ fn the_readme_lists_every_status_word() {
         "in-sync",
         "stale",
         "drifted",
+        "version-gone",
         "missing",
         "loose-perms",
         "unreadable",
@@ -292,4 +293,27 @@ fn a_name_the_system_cannot_look_up_is_an_io_word_not_a_missing_file() {
         word(&r.face, "verify_placement", &r.safe.join("ab")),
         "missing"
     );
+}
+
+#[test]
+fn a_name_deleted_and_put_again_verifies_as_version_gone() {
+    let r = rig(Mode::Plain);
+    let out = r.safe.join("db.secret");
+    assert_eq!(word(&r.face, "deliver", &out), "placed");
+    let pw = SecretValue::from_string("pw".into());
+    let mut s = FileStore::open_with(&r.store, Unlock::Passphrase(&pw)).unwrap();
+    s.delete("proj_db").unwrap();
+    s.put(
+        "proj_db",
+        SecretValue::from_string("CANARY-words-again".into()),
+        BTreeMap::new(),
+    )
+    .unwrap();
+    drop(s);
+    let got = call(&r.face, "verify_placement", &out);
+    assert_eq!(got["status"], "version-gone");
+    let hint = got["hint"].as_str().expect("says what to do");
+    assert!(hint.contains("deliver"), "{hint}");
+    assert_eq!(word(&r.face, "deliver", &out), "placed");
+    assert_eq!(word(&r.face, "verify_placement", &out), "in-sync");
 }

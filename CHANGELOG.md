@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.3.12] — deliver: plan says blocked for an entry that is not in the store, verify says version-gone
+
+`deliver plan` prints `blocked`, with the reason, for a placement whose entry is not in the store (`secretant::plan` returns `Action::Blocked`). Every `blocked` and `failed` line has the form `NAME word: reason: TARGET`, and an env-file target ends with the variable in brackets. `verify` reports `version-gone` (`secretant::State::VersionGone`) when a target differs from the latest value and the version the ledger placed there is no longer in the store. Earlier versions, including the published 0.3.9, reported `update` for a deleted entry and `drifted` for a version no longer in the store; those lines now say `blocked` and `version-gone`.
+
 ## [0.3.11] — deps: redactant 0.1.25, auditant 0.7.1
 
 `secretant` and `secretant-mcp` require `redactant` 0.1.25. `secretant-mcp` requires `auditant` 0.7.1.

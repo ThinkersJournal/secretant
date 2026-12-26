@@ -107,6 +107,10 @@ pub enum State {
     Stale,
     /// Holds a value that is no version the ledger placed: edited by hand.
     Drifted,
+    /// Differs from the latest, and the version the ledger placed is no longer in the store (the name
+    /// was deleted and put again, or an older backup was restored), so the target cannot be compared
+    /// with it.
+    VersionGone,
     /// Nothing there (no file, or no line for the variable).
     Missing,
     /// Holds the latest value but other users can read the file.
@@ -125,7 +129,8 @@ pub enum Action {
     Update,
     /// Nothing to do.
     Unchanged,
-    /// `apply` would fail: the target's parent directory does not exist.
+    /// `apply` would fail: the entry cannot be read from the store, or the target's parent directory
+    /// does not exist.
     Blocked,
 }
 
@@ -337,14 +342,15 @@ fn state_of(store: &dyn Store, ledger: &Ledger, p: &Placement) -> State {
         };
     }
     // Different from the latest: an older version we placed, or a hand edit.
-    if let Some(v) = ledger.version(p)
-        && v < info.latest
-        && let Ok(old) = store.get_version(&p.name, v)
-        && held.as_slice() == old.expose()
-    {
-        return State::Stale;
+    let Some(v) = ledger.version(p) else {
+        return State::Drifted;
+    };
+    match store.get_version(&p.name, v) {
+        Ok(old) if v < info.latest && held.as_slice() == old.expose() => State::Stale,
+        Ok(_) => State::Drifted,
+        Err(StoreError::NotFound) => State::VersionGone,
+        Err(_) => State::Unreadable,
     }
-    State::Drifted
 }
 
 /// What `apply` would do for each placement. Reads the store and the targets;
@@ -356,6 +362,7 @@ pub fn plan(store: &dyn Store, ledger: &Ledger, placements: &[Placement]) -> Vec
         .map(|(i, p)| {
             let a = match state_of(store, ledger, p) {
                 State::InSync => Action::Unchanged,
+                _ if store.describe(&p.name).is_err() => Action::Blocked,
                 _ if parent_missing(p.target.path()) => Action::Blocked,
                 State::Missing => Action::Create,
                 _ => Action::Update,

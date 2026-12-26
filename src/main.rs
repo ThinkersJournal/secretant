@@ -351,6 +351,7 @@ fn verify_word(st: State) -> &'static str {
         State::InSync => "in-sync",
         State::Stale => "stale",
         State::Drifted => "drifted",
+        State::VersionGone => "version-gone",
         State::Missing => "missing",
         State::LoosePerms => "loose-permissions",
         State::Unreadable => "unreadable",
@@ -842,16 +843,18 @@ fn go(cli: Cli, ask: &mut dyn Ask) -> Result<ExitCode, Fail> {
                 Mode::Plan => {
                     for (i, a) in secretant::plan(&s, &ledger, &placements) {
                         let word = plan_word(a);
-                        if a == Action::Blocked {
+                        let p = &placements[i];
+                        let line = if a == Action::Blocked {
                             bad = true;
-                            println!(
-                                "{} {word}: the parent directory of {} does not exist",
-                                placements[i].name,
-                                placements[i].target.path().display()
-                            );
+                            let why = match s.describe(&p.name) {
+                                Err(e) => e.to_string(),
+                                Ok(_) => "the target's parent directory does not exist".to_string(),
+                            };
+                            placement_line(p, &format!("{word}: {why}"))
                         } else {
-                            println!("{}", placement_line(&placements[i], word));
-                        }
+                            placement_line(p, word)
+                        };
+                        println!("{line}");
                     }
                 }
                 Mode::Apply => {
@@ -866,11 +869,8 @@ fn go(cli: Cli, ask: &mut dyn Ask) -> Result<ExitCode, Fail> {
                             ),
                             Err(e) => {
                                 bad = true;
-                                println!(
-                                    "{} failed: {e}: {}",
-                                    placements[o.index].name,
-                                    placements[o.index].target.path().display()
-                                );
+                                let what = format!("failed: {e}");
+                                println!("{}", placement_line(&placements[o.index], &what));
                             }
                         }
                     }
@@ -1160,6 +1160,7 @@ mod word_tests {
         for st in [
             State::Stale,
             State::Drifted,
+            State::VersionGone,
             State::Missing,
             State::LoosePerms,
             State::Unreadable,
@@ -1178,6 +1179,7 @@ mod word_tests {
         assert_eq!(verify_word(State::InSync), "in-sync");
         assert_eq!(verify_word(State::Stale), "stale");
         assert_eq!(verify_word(State::Drifted), "drifted");
+        assert_eq!(verify_word(State::VersionGone), "version-gone");
         assert_eq!(verify_word(State::Missing), "missing");
         assert_eq!(verify_word(State::LoosePerms), "loose-permissions");
         assert_eq!(verify_word(State::Unreadable), "unreadable");
