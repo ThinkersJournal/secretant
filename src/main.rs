@@ -732,9 +732,14 @@ fn go(cli: Cli, ask: &mut dyn Ask) -> Result<ExitCode, Fail> {
                 (secretant::doctor(&path, None), Vec::new())
             } else {
                 with_unlock(&how, &mut input, ask, |u| {
+                    let again = match &u {
+                        Unlock::Passphrase(p) => Unlock::Passphrase(p),
+                        Unlock::Recovery(k) => Unlock::Recovery(k),
+                        Unlock::Os => Unlock::Os,
+                    };
                     let findings = secretant::doctor(&path, Some(u));
                     // A store that does not open is already a finding above.
-                    let due = match (days, FileStore::open_with(&path, u)) {
+                    let due = match (days, FileStore::open_with(&path, again)) {
                         (Some(d), Ok(s)) => overdue(&s, d, now_unix()),
                         _ => Vec::new(),
                     };
