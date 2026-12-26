@@ -83,3 +83,21 @@ Made 2026-12-25 by reading; nothing here was run for this list. Base: `9571ccc`.
 | delivering twice | `delivering_twice_asks_again_and_answers_the_same` (d48) |
 | an unknown config key is refused; a cut or altered config does not start | `bad_invocations_fail_closed`, `a_host_config_cut_short_anywhere_is_refused_with_exit_1_and_says_it_is_not_valid`, `a_host_config_with_one_byte_changed_exits_1_without_starting` |
 | the server exits at start on a store it cannot open | `the_server_exits_at_start_on_a_store_it_cannot_open` (new, feature `stdio`) |
+
+## `docs/SERVICE-GUIDE.md`
+
+Added 2026-12-26. `new51`: `tests/service_guide_claims.rs`; each of its three passed and failed by name under a deliberate break (2026-12-26).
+
+| Claim | Test by name |
+|---|---|
+| `open` checks that the store opens | `wrong_unlock_is_denied_and_missing_or_damaged_store_is_unreachable` |
+| every `get` reads the file afresh | `no_cache_a_rotated_value_is_seen_on_the_next_get` |
+| every `list` reads the file afresh | `an_open_reader_lists_the_names_of_now_not_of_when_it_opened` (new51) |
+| `ReadUnlock::Os` after `add_os_wrap` | `a_service_reads_with_the_os_wrap_and_no_passphrase` (new51, Windows); CI key store jobs on macOS and Linux |
+| error classes | `get_returns_the_value_and_not_found_is_its_own_class`, `wrong_unlock_is_denied_and_missing_or_damaged_store_is_unreachable`, `a_slow_open_times_out_within_the_bound` |
+| an abandoned worker wipes the value it held | no test of its own |
+| a save is an atomic replace | `a_reader_never_finds_the_file_absent_or_unreadable_while_another_handle_saves` |
+| a stale handle is refused with `Changed` | `a_handle_that_is_out_of_date_is_refused_and_the_other_entry_is_kept` |
+| two saves at the same instant are not caught | no test: it states a limit |
+| a missing parent: `plan` and `apply` use the same words | `plan_and_apply_name_a_missing_parent_directory_in_the_same_words` (new51), `plan_and_apply_agree_when_the_parent_directory_is_missing` |
+| `SecretValue` has no `Display`, `Clone`, `Serialize`; silent `Debug` | `has_no_display_clone_or_serialize`, `debug_shows_nothing` |
