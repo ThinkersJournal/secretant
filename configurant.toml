@@ -20,7 +20,7 @@ flag = "--store"
 
 [[value]]
 key = "policy.rotate_by_days"
-type = "integer"
+type = "int"
 description = "doctor warns about each entry not changed for this many days; unset is off"
 env = "SECRETANT_ROTATE_BY_DAYS"
 
