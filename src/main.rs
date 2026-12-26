@@ -303,6 +303,33 @@ fn default_store_from(env: impl Fn(&str) -> Option<std::ffi::OsString>) -> Optio
     base.map(|b| b.join("secretant").join("store.json"))
 }
 
+/// The setting `policy.rotate_by_days`, from `SECRETANT_ROTATE_BY_DAYS`: unset is off.
+fn rotate_by_days() -> Result<Option<u64>, Fail> {
+    match std::env::var("SECRETANT_ROTATE_BY_DAYS") {
+        Ok(v) => v.parse().map(Some).map_err(|_| Fail::Usage),
+        Err(std::env::VarError::NotPresent) => Ok(None),
+        Err(_) => Err(Fail::Usage),
+    }
+}
+
+fn now_unix() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_secs())
+}
+
+/// The names whose latest version was written `days` days before `now`, or earlier.
+fn overdue(s: &FileStore, days: u64, now: u64) -> Vec<String> {
+    let age = days.saturating_mul(86_400);
+    s.list()
+        .into_iter()
+        .filter(|n| {
+            s.describe(n)
+                .is_ok_and(|i| now.saturating_sub(i.updated_unix) >= age)
+        })
+        .collect()
+}
+
 fn level_tag(l: Level) -> &'static str {
     match l {
         Level::Info => "ok  ",
@@ -700,11 +727,18 @@ fn go(cli: Cli, ask: &mut dyn Ask) -> Result<ExitCode, Fail> {
             Ok(ExitCode::SUCCESS)
         }
         Cmd::Doctor { header_only } => {
-            let findings = if header_only {
-                secretant::doctor(&path, None)
+            let days = rotate_by_days()?;
+            let (findings, due) = if header_only {
+                (secretant::doctor(&path, None), Vec::new())
             } else {
                 with_unlock(&how, &mut input, ask, |u| {
-                    Ok(secretant::doctor(&path, Some(u)))
+                    let findings = secretant::doctor(&path, Some(u));
+                    // A store that does not open is already a finding above.
+                    let due = match (days, FileStore::open_with(&path, u)) {
+                        (Some(d), Ok(s)) => overdue(&s, d, now_unix()),
+                        _ => Vec::new(),
+                    };
+                    Ok((findings, due))
                 })?
             };
             let mut worst = Level::Info;
@@ -712,6 +746,11 @@ fn go(cli: Cli, ask: &mut dyn Ask) -> Result<ExitCode, Fail> {
                 let tag = level_tag(f.level);
                 println!("{tag} {}", f.hint);
                 worst = worst.max(f.level);
+            }
+            let warn = level_tag(Level::Warn);
+            for name in due {
+                let d = days.unwrap_or_default();
+                println!("{warn} {name}: not changed for {d} days or more; rotate it");
             }
             Ok(if worst == Level::Fail {
                 ExitCode::from(1)
@@ -1357,5 +1396,29 @@ mod msys_tests {
         ] {
             assert!(!looks_like_msys_path(Path::new(no)), "{no}");
         }
+    }
+}
+
+#[cfg(test)]
+mod rotate_by_tests {
+    use super::*;
+
+    #[test]
+    fn an_entry_is_due_from_the_second_it_is_that_old() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("s.secretant");
+        let pass = SecretValue::from_string("pw".into());
+        let params = secretant::KdfParams {
+            m_kib: 8,
+            t: 1,
+            p: 1,
+        };
+        FileStore::create_with_params(&path, &pass, params).unwrap();
+        let mut s = FileStore::open(&path, &pass).unwrap();
+        let value = SecretValue::from_string("v".into());
+        s.put("a", value, Default::default()).unwrap();
+        let written = s.describe("a").unwrap().updated_unix;
+        assert_eq!(overdue(&s, 2, written + 172_799), Vec::<String>::new());
+        assert_eq!(overdue(&s, 2, written + 172_800), ["a"]);
     }
 }
