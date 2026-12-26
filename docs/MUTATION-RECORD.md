@@ -221,3 +221,7 @@ Both misses are in `state_of`, on the guard `v < info.latest && held == old` (`s
 - `&&` replaced with `||`: a gap in the tests of that run. A hand edit of a file placed from an older version would read `stale`, not `drifted`. The test `deliver_exits_0_when_all_is_well_and_1_when_a_placement_is_not` was added after the run; with the change hand-applied it fails by name (`verify` says `stale`, expected `drifted`; 2026-12-25).
 
 **Code new after #81** (the diff from `0059f128`): its Rust changes are all in tests, and `cargo mutants --workspace --list --in-diff` on it listed no mutants (the same command lists 25 on #81's diff), 2026-12-25.
+
+## Deliver plan and an entry that cannot be read (2026-12-26, `f173de0`)
+
+`cargo mutants -p secretant --in-diff` on the Rust diff from `9ef7d29`, `--no-shuffle --jobs 1`, both profiles at `opt-level = 2`, tests `--lib --bins --test cli --test readme_claims`, unmutated baseline 103 s, limit 515 s per mutant: 8 mutants, 6 caught, 0 missed, 2 unviable.
