@@ -50,6 +50,11 @@ Made 2026-12-25 by reading; nothing here was run for this list. Base: `9571ccc`.
 | 136 | format 2 while any record remains, then 1 | `the_file_says_format_2_only_while_a_deleted_name_is_recorded`, `a_deleted_record_is_never_pruned_and_the_format_stays_2_while_one_remains` (new) |
 | 136 | 0.3.5 stops at open | hand |
 | 137 | `Unsupported` from a store that cannot delete | `a_store_that_does_not_implement_delete_says_unsupported` |
+| 93 | `--passphrase-env` takes no name | `passphrase_env_takes_no_name` (new) |
+| 110 | `blocked` and `failed` lines carry a reason; an env-file target ends with `(VAR)` | `a_deleted_name_is_blocked_at_plan_and_every_env_file_line_names_the_variable` (d46) |
+| 110 | `plan` says `blocked` for an entry that cannot be read | `plan_says_blocked_when_the_entry_describes_but_cannot_be_read` (d48) |
+| 137 | `deleted` gives name, last version and the time in Unix seconds | `delete_removes_the_entry_and_no_value_remains_in_the_store`, `a_delete_record_gives_the_time_of_the_delete_in_unix_seconds` (new) |
+| 143 | an open reader sees later writes | `no_cache_a_rotated_value_is_seen_on_the_next_get` |
 | 141 | `SecretValue`: no `Display`/`Clone`/`Serialize`, silent `Debug`, wiped | `has_no_display_clone_or_serialize`, `debug_shows_nothing`, `a_secret_value_is_zero_when_freed_and_a_plain_vec_is_not` |
 | 142 | XChaCha20-Poly1305, Argon2id | `a_store_opens_by_hand_with_argon2id_and_xchacha20_poly1305` (new) |
 | 142 | wraps open one key; atomic writes; owner-only file | `adding_a_wrap_keeps_entries_and_the_same_data_key`, `a_reader_never_finds_the_file_absent_or_unreadable_while_another_handle_saves`, `store_file_is_owner_only_on_unix`, `store_file_acl_names_only_the_current_user` |

@@ -372,6 +372,7 @@ fn deliver_exits_0_when_all_is_well_and_1_when_a_placement_is_not() {
     run("verify", "in-sync", 0);
 
     r.put("A", "two");
+    run("plan", "update", 0);
     run("verify", "stale", 1);
     std::fs::write(&target, "edited by hand").unwrap();
     run("verify", "drifted", 1);
