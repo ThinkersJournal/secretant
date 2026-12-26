@@ -4,18 +4,16 @@ Rewritten 2026-12-24 by the lane. Current state only; history is in git.
 
 ## State
 - Repo ThinkersJournal/secretant. Cluster PM pm-ants; [READY] to pm-assist cc pm-ants. Gate allocates versions: push none.
-- main 73c0f49 = 0.3.11 (#82, merged 2026-12-25T05:48Z; its branch and worktree are gone). Newest publish: 0.3.9.
-- PR #81 (lane/secretant-d45, head 0059f128; worktree C:/Projects/secretant-wt-d45): CI 11/11, new [READY] sent 2026-12-25 18:17Z. Merges 2026-12-26T00:05Z as 0.3.12 at the earliest; then delete the remote branch and the worktree, and do d46.
+- main b4666cd = 0.3.12 (#81, merged 2026-12-26T01:12Z; its branch and worktree are gone). Newest publish: 0.3.9.
 - On the d47 rebase drop 93daf90 and 115849f and their fragment sentences (both are in main through #82).
-- lane/secretant-d46-on-81 (c753823, pushed; only tests/readme_claims.rs built, green + clippy 2026-12-25, full gate still to run; it now has d48's deliver_exits_0 test, so drop that copy when d48 is rebased; on #81's head 0059f128; original lane/secretant-d46 d23bb7e): README claim tests, README fixes, trial and mutation records, rmcp 3.17.0 + tokio 1.55.0. After #81 merges: `git rebase --onto origin/main 0059f128 lane/secretant-d46-on-81` in a temporary worktree (the conflict is already resolved), gate, PR (body draft in scratchpad d46-pr-body.md), delete both d46 branches after merge.
+- d46: lane/secretant-d46-on-81 rebased onto main b4666cd (worktree C:/Projects/secretant-wt-d46r); gate, push, PR, [READY] to pm-assist cc pm-ants. After merge delete it and lane/secretant-d46.
 - lane/secretant-d47 (pushed, two fixes at 65164d1, then the repin, stacked on d46's ef8d02d): two hint fixes (pm-ants task), tests seen red then green; fragment changelog.d/no-terminal-and-denied-hints.md. PR in a later window after d46's. Gate passed at 65164d1 with and without `hello`. Its touched lines still need a mutation run. Also carries the redactant 0.1.25 repin (pm-ants task), gated the same way.
 - d47 also has auditant 0.7.1 and rpassword 8.0.0 bumps: fmt and clippy (all features) passed at 0219dee (2026-12-25); tests NOT run (PM build trim). Run them in d47's PR window, after the rebase. Then [STATUS] dep rows to pm-ants (7 rows: redactant x2 = #82; rmcp, tokio x2 = d46; auditant, rpassword = d47).
 - Worktree secretant-wt-lane holds untracked .releaseant/ and supertool (ask before removing).
 - Public-wording rule (PM): describe only new behaviour, except the one sentence the PM ordered in #81's fragment.
 
 ## WAIT
-WAIT: #81 merged | check: gh pr view 81 --repo ThinkersJournal/secretant --json state | wake: 2026-12-26T01:21:00Z
-Then: delete remote lane/secretant-d45 (verify absent with a control), remove C:/Projects/secretant-wt-d45, and do d46 as above.
+WAIT: none yet; set one for d46's PR once it is open.
 
 ## Held
 - `run_with_secret`: trigger is a user-request release with SecretRun (OneUse) on crates.io; owner consent lane. Rulings in docs/DESIGN-RUN-WITH-SECRET.md. No MCP tool until then.
