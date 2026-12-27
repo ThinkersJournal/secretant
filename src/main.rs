@@ -144,6 +144,14 @@ enum Cmd {
         #[arg(long)]
         replace: bool,
     },
+    /// Say which replaced versions of NAME are old enough to drop (SECRETANT_RETIRE_AFTER_DAYS);
+    /// `--apply` drops them. The latest version always stays
+    Retire {
+        name: String,
+        /// Drop them; without this nothing changes
+        #[arg(long)]
+        apply: bool,
+    },
     /// Check the store file
     Doctor {
         /// Skip unlocking
@@ -303,14 +311,33 @@ fn default_store_from(env: impl Fn(&str) -> Option<std::ffi::OsString>) -> Optio
     base.map(|b| b.join("secretant").join("store.json"))
 }
 
-/// The setting `policy.rotate_by_days`, from `SECRETANT_ROTATE_BY_DAYS`: unset is off.
-fn rotate_by_days() -> Result<Option<u64>, Fail> {
-    match std::env::var("SECRETANT_ROTATE_BY_DAYS") {
+/// A setting that is a number of days: unset is `None`, anything but a number is wrong usage.
+fn days_setting(var: &str) -> Result<Option<u64>, Fail> {
+    match std::env::var(var) {
         Ok(v) => v.parse().map(Some).map_err(|_| Fail::Usage),
         Err(std::env::VarError::NotPresent) => Ok(None),
         Err(_) => Err(Fail::Usage),
     }
 }
+
+/// The time `days` days before `now`.
+fn days_before(now: u64, days: u64) -> u64 {
+    now.saturating_sub(days.saturating_mul(86_400))
+}
+
+/// Each name with old versions that `retire` would drop, and how many.
+fn old_versions(s: &FileStore, days: u64, now: u64) -> Vec<(String, usize)> {
+    s.list()
+        .into_iter()
+        .filter_map(|n| {
+            let old = s.retirable(&n, days_before(now, days)).ok()?.len();
+            (old > 0).then_some((n, old))
+        })
+        .collect()
+}
+
+const ROTATE_BY: &str = "SECRETANT_ROTATE_BY_DAYS";
+const RETIRE_AFTER: &str = "SECRETANT_RETIRE_AFTER_DAYS";
 
 /// The setting `keywrap.methods`, from `SECRETANT_KEYWRAP_METHODS`: the ways a new store may be
 /// opened. It only restricts `init`, which always makes a passphrase wrap and makes the others only
@@ -765,6 +792,23 @@ fn go(cli: Cli, ask: &mut dyn Ask) -> Result<ExitCode, Fail> {
             println!("{name} deleted (last version {last})");
             Ok(ExitCode::SUCCESS)
         }
+        Cmd::Retire { name, apply } => {
+            // The setting only gives the age: nothing is dropped unless `--apply` is typed.
+            let days = days_setting(RETIRE_AFTER)?.ok_or(Fail::Text(
+                "SECRETANT_RETIRE_AFTER_DAYS is not set: it says how many days a version must have been replaced; nothing was retired",
+            ))?;
+            let mut s = open(&path, &how, &mut input, ask)?;
+            let before = days_before(now_unix(), days);
+            let (word, versions) = if apply {
+                ("retired", s.retire(&name, before)?)
+            } else {
+                ("would retire", s.retirable(&name, before)?)
+            };
+            for v in versions {
+                println!("{word} {name} version {v}");
+            }
+            Ok(ExitCode::SUCCESS)
+        }
         Cmd::Backup { dest } => {
             secretant::backup(&path, std::path::Path::new(&dest))?;
             println!("backup written");
@@ -791,9 +835,10 @@ fn go(cli: Cli, ask: &mut dyn Ask) -> Result<ExitCode, Fail> {
             Ok(ExitCode::SUCCESS)
         }
         Cmd::Doctor { header_only } => {
-            let days = rotate_by_days()?;
-            let (findings, due) = if header_only {
-                (secretant::doctor(&path, None), Vec::new())
+            let days = days_setting(ROTATE_BY)?;
+            let retire_after = days_setting(RETIRE_AFTER)?;
+            let (findings, due, old) = if header_only {
+                (secretant::doctor(&path, None), Vec::new(), Vec::new())
             } else {
                 with_unlock(&how, &mut input, ask, |u| {
                     let again = match &u {
@@ -803,11 +848,13 @@ fn go(cli: Cli, ask: &mut dyn Ask) -> Result<ExitCode, Fail> {
                     };
                     let findings = secretant::doctor(&path, Some(u));
                     // A store that does not open is already a finding above.
-                    let due = match (days, FileStore::open_with(&path, again)) {
-                        (Some(d), Ok(s)) => overdue(&s, d, now_unix()),
-                        _ => Vec::new(),
-                    };
-                    Ok((findings, due))
+                    let (mut due, mut old) = (Vec::new(), Vec::new());
+                    if let Ok(s) = FileStore::open_with(&path, again) {
+                        let now = now_unix();
+                        due = days.map_or_else(Vec::new, |d| overdue(&s, d, now));
+                        old = retire_after.map_or_else(Vec::new, |d| old_versions(&s, d, now));
+                    }
+                    Ok((findings, due, old))
                 })?
             };
             let mut worst = Level::Info;
@@ -820,6 +867,9 @@ fn go(cli: Cli, ask: &mut dyn Ask) -> Result<ExitCode, Fail> {
             for name in due {
                 let d = days.unwrap_or_default();
                 println!("{warn} {name}: not changed for {d} days or more; rotate it");
+            }
+            for (name, n) in old {
+                println!("{warn} {name}: {n} old version(s) can be retired");
             }
             Ok(if worst == Level::Fail {
                 ExitCode::from(1)
