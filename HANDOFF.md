@@ -4,24 +4,20 @@ Rewritten 2026-12-24 by the lane. Current state only; history is in git.
 
 ## State
 - Repo ThinkersJournal/secretant. Cluster PM pm-ants; [READY] to pm-assist cc pm-ants. Gate allocates versions: push none.
-- main b4666cd = 0.3.12 (#81, merged 2026-12-26T01:12Z; its branch and worktree are gone). Newest publish: 0.3.9.
-- On the d47 rebase drop 93daf90 and 115849f and their fragment sentences (both are in main through #82).
-- PR #83 (d46, lane/secretant-d46-pr, head 9ef7d29, worktree C:/Projects/secretant-wt-d46r): CI 14/14, [READY] sent 2026-12-26. After merge: delete its remote branch, the worktree, lane/secretant-d46 and lane/secretant-d46-on-81.
-- lane/secretant-d47 (pushed, two fixes at 65164d1, then the repin, stacked on d46's ef8d02d): two hint fixes (pm-ants task), tests seen red then green; fragment changelog.d/no-terminal-and-denied-hints.md. PR in a later window after d46's. Gate passed at 65164d1 with and without `hello`. Its touched lines still need a mutation run. Also carries the redactant 0.1.25 repin (pm-ants task), gated the same way.
-- d47 also has auditant 0.7.1 and rpassword 8.0.0 bumps: fmt and clippy (all features) passed at 0219dee (2026-12-25); tests NOT run (PM build trim). Run them in d47's PR window, after the rebase. Then [STATUS] dep rows to pm-ants (7 rows: redactant x2 = #82; rmcp, tokio x2 = d46; auditant, rpassword = d47).
+- main 865432e = 0.3.13 (#83, merged 2026-12-27T02:12:20Z; its branches and worktree are gone). Newest publish: 0.3.9.
 - Worktree secretant-wt-lane holds untracked .releaseant/ and supertool (ask before removing).
 - Public-wording rule (PM): describe only new behaviour, except the one sentence the PM ordered in #81's fragment.
 
 ## WAIT
-WAIT: #83 merged | check: gh pr view 83 --repo ThinkersJournal/secretant --json state | wake: 2026-12-27T02:24:00Z
-Held by pm-assist to 12-27T00:05Z (second PR of the day). Then: clean up as above, `git rebase --onto origin/main 9ef7d29 lane/secretant-d48-on-83`, open its PR if its gate passed.
+WAIT: 12-28 PR window | check: date -u (at or after 2026-12-28T00:05Z) | wake: 2026-12-28T00:09:00Z
+Then open the one PR from lane/secretant-d55 (item 0).
 
 ## Held
 - `run_with_secret`: trigger is a user-request release with SecretRun (OneUse) on crates.io; owner consent lane. Rulings in docs/DESIGN-RUN-WITH-SECRET.md. No MCP tool until then.
 - ROADMAP row 8 remainder waits on the Humboldt installer owner.
 
 ## Next, in order
-0. **One PR in the 12-28 window (pm-ants):** lane/secretant-d52 (ce1fbf2, pushed) = d51 + rows 15-19 (17 and 18 as shape A, restrict-only) + wire.rs no-timeout fix + live Cloudflare run text. One fragment. After #83 merges (its head moved to the gate's stamp fe9d4b4): `git rebase --onto origin/main 9ef7d29` to a new branch name (no force), full gate, open the PR. PR must say: README side moved for `--passphrase-env` (exit 2 with a name, 0 without); egress.allow is restrict-only, not DESIGN's deny-by-default; vendored openssl-src 400 (linux-secret-service passed on d51). ce1fbf2 gate 2026-12-27: fmt, clippy (default and all features), secretant tests with test-base-url green; secretant-mcp last gated at 3fece81 (only wire.rs changed since, red/green done). After merge delete d47, d48, d48-on-83, d49, d49-on-83, d50, d51, d52, d53, d54 and temp worktrees wt-d52, wt-d53, wt-claims, wt-followup.
+0. **One PR in the 12-28 window (pm-ants):** lane/secretant-d55 (470a25c, pushed; worktree C:/Projects/secretant-wt-d52) = d52 rebased on main 865432e: d51 + rows 15-19 (17, 18 restrict-only) + wire.rs fix + live Cloudflare run text. Full gate on 470a25c: scratchpad d55-gate.sh/.log, confirm green. PR must say: README side moved for `--passphrase-env` (exit 2 with a name, 0 without); egress.allow is restrict-only, not DESIGN's deny-by-default; vendored openssl-src 400 (linux-secret-service passed on d51). After merge delete d47, d48, d48-on-83, d49, d49-on-83, d50, d51, d52, d53, d54, d55 and temp worktrees wt-d52, wt-d53, wt-claims, wt-followup.
 0a. Mutation: rows 15/16/19 = 19: 13 caught, 4 missed, 2 unviable; tests added for the 4, rerun = scratchpad mut-kill.sh/.log. Then run rows 17/18 new code, and record all in docs/MUTATION-RECORD.md.
 0c. Cloudflare live run is done (private record C:/Projects/.lane-state/secretant-cf-live/RECORD.md); token revoke and Worker delete are CireSnave's board item. Nothing to do.
 1. #81's mutation record is done, on d46: 25 mutants, 20 caught, 2 missed, 3 unviable. d47 is stacked on the old d46 commit ef8d02d: `git rebase --onto <d46 as merged> ef8d02d`.
