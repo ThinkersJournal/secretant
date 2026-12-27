@@ -7,9 +7,9 @@
 //! file; other lines are kept). Both are derived copies: the store stays the
 //! one source of truth.
 //!
-//! - [`plan`] reads and writes nothing; [`apply`] writes each target
-//!   atomically (a private temporary file, then a rename), so a target that
-//!   fails keeps its old content and stays [`State::Stale`]: never half-rotated.
+//! - [`plan`] writes nothing; [`apply`] writes each target atomically (a
+//!   private temporary file, then a rename), so a target whose write fails keeps
+//!   its old content, never half of the new one.
 //! - [`verify`] reports one [`State`] per placement. A report holds the
 //!   placement's index and a state, nothing from the value.
 //! - The [`Ledger`] records which version of which name was put where. It holds
@@ -67,7 +67,9 @@ pub struct Placement {
 pub enum DeliverError {
     /// The store refused (missing name, and so on).
     Store(StoreError),
-    /// The target could not be read or written; it was left as it was.
+    /// The target or the ledger could not be read or written. A target that could
+    /// not be written was left as it was; one whose ledger record failed already
+    /// holds the new value.
     Io,
     /// The target's parent directory does not exist; nothing was written.
     ParentMissing,
@@ -105,7 +107,8 @@ pub enum State {
     InSync,
     /// Holds an older version this ledger placed; a new value is waiting.
     Stale,
-    /// Holds a value that is no version the ledger placed: edited by hand.
+    /// Holds neither the latest value nor the version the ledger last placed there,
+    /// as after a hand edit.
     Drifted,
     /// Differs from the latest, and the version the ledger placed is no longer in the store (the name
     /// was deleted and put again, or an older backup was restored), so the target cannot be compared
@@ -373,9 +376,10 @@ pub fn plan(store: &dyn Store, ledger: &Ledger, placements: &[Placement]) -> Vec
 }
 
 /// Place the latest value of each name at its target. Each target is written
-/// atomically and the ledger is updated only after it succeeds, so a failure
-/// leaves that target as it was (stale, never half-rotated) and the others
-/// proceed.
+/// atomically and the ledger is updated only after it succeeds, so a target that
+/// cannot be written stays as it was (never half-rotated) and the others
+/// proceed. If the target is written but the ledger cannot be, the placement
+/// reports [`DeliverError::Io`] and the target holds the new value.
 pub fn apply(store: &dyn Store, ledger: &mut Ledger, placements: &[Placement]) -> Vec<Outcome> {
     placements
         .iter()

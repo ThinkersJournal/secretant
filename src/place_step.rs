@@ -2,11 +2,11 @@
 //! The installer's Place step for files and environment files (the third of the
 //! installer's three steps).
 //!
-//! **Pre-1.0: this module may change in 0.2.** It ships in 0.1.0 because the Humboldt installer is its first user.
+//! **Pre-1.0: this module may change in any 0.x release.** It ships in 0.1.0 because the Humboldt installer is its first user.
 //!
 //! A thin step over the delivery functions (`plan`, `apply`, `verify`): the same four calls as the other steps
-//! (`probe`, `plan`, `apply`, `read_back`), plus the fingerprint that makes
-//! `apply` refuse a plan whose situation has changed. It never asks, prints or
+//! (`probe`, `plan`, `apply`, `read_back`), plus the fingerprint (each
+//! placement's state) that makes `apply` refuse a plan when a state has changed. It never asks, prints or
 //! logs, and carries names, indexes, versions and classes only: never a value.
 //! Placing to a Cloudflare Worker is the `cloudflare` submodule (feature `cloudflare`).
 
@@ -18,7 +18,7 @@ use std::fmt;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum PlaceError {
-    /// A target or the store changed since the plan was made: plan again.
+    /// A placement's state changed since the plan was made: plan again.
     StalePlan,
 }
 
@@ -60,7 +60,7 @@ impl PlacePlan {
     }
 }
 
-/// Turn the placements into a plan. Pure: reads, writes nothing.
+/// Turn the placements into a plan. Reads the store and the targets; writes nothing.
 pub fn plan_place(store: &dyn Store, ledger: &Ledger, placements: Vec<Placement>) -> PlacePlan {
     let probe = probe_place(store, ledger, &placements);
     let actions = deliver::plan(store, ledger, &placements);
@@ -78,13 +78,16 @@ pub struct PlaceApplied {
     pub placed: u32,
     /// Targets already holding the latest value, left alone.
     pub unchanged: u32,
-    /// Placements that failed: the index and why. Each such target is as it was.
+    /// Placements that failed: the index and why. A target that could not be written
+    /// is as it was; see [`deliver::apply`] for a ledger that could not be written.
     pub failed: Vec<(usize, DeliverError)>,
 }
 
-/// Do exactly the plan, if the targets are still as they were when it was
-/// made. A placement that needs nothing is not written (its file is not
-/// touched); one that fails leaves its target as it was and the others go on.
+/// Do exactly the plan, if every placement is still in the [`State`] it was in
+/// when the plan was made. Only the states are compared: a change that leaves
+/// them the same (a newer version for a missing target, a second hand edit of a
+/// drifted one) does not refuse the plan. A placement that needs nothing is not
+/// written (its file is not touched); one that fails does not stop the others.
 pub fn apply_place(
     store: &dyn Store,
     ledger: &mut Ledger,
@@ -140,7 +143,7 @@ pub mod cloudflare {
     #[derive(Debug, Clone, Copy, PartialEq, Eq)]
     #[non_exhaustive]
     pub enum CloudflarePlaceError {
-        /// The Worker or the store changed since the plan was made: plan again.
+        /// A mapping's state changed since the plan was made: plan again.
         StalePlan,
         /// Cloudflare or the store refused; nothing was sent after the refusal.
         Cloudflare(CloudflareError),
@@ -224,9 +227,10 @@ pub mod cloudflare {
         pub unchanged: u32,
     }
 
-    /// Do exactly the plan, if the Worker and the store are still as they were
-    /// when it was made. All or nothing: one request, and the ledger is written
-    /// only after Cloudflare accepts it.
+    /// Do exactly the plan, if every mapping is still in the [`State`] it was in
+    /// when the plan was made (a change that leaves the states the same is not
+    /// noticed). One request for all the secrets, and the ledger is written only
+    /// after Cloudflare accepts it.
     pub fn apply_cloudflare(
         store: &dyn Store,
         ledger: &mut Ledger,

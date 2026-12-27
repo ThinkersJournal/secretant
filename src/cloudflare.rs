@@ -281,9 +281,12 @@ pub fn plan(
         .collect()
 }
 
-/// Send every secret that is unset or older than the store's latest version, in
-/// one request. The ledger is updated only after Cloudflare accepts the
-/// request, so a failure leaves every secret as it was and still stale.
+/// Send every secret that is unset, or whose last sent version (by the ledger)
+/// is not the store's latest, in one request. The ledger is updated only after
+/// Cloudflare accepts the request, so a refused request leaves every secret as
+/// it was and still stale. After [`CloudflareError::TimedOut`],
+/// [`CloudflareError::Unreachable`] or [`CloudflareError::Ledger`] the secrets
+/// may already have been sent; the next run sends them again.
 /// Returns how many were sent.
 pub fn apply(
     store: &dyn Store,
@@ -315,8 +318,8 @@ pub fn apply(
 /// One state per mapping. Worker secrets are write-only, so the best a current
 /// secret can be is [`State::InSync`] meaning "set, and the ledger says the
 /// store's latest version was the one sent"; the value itself is not read back.
-/// [`State::Missing`]: not set. [`State::Stale`]: set, but this ledger did not
-/// send the latest version (an older one, or none recorded).
+/// [`State::Missing`]: not set. [`State::Stale`]: set, but the version this
+/// ledger last sent is not the store's latest (or none is recorded).
 pub fn verify(
     store: &dyn Store,
     ledger: &Ledger,

@@ -153,6 +153,21 @@ mod tests {
     }
 
     #[test]
+    fn a_new_bundle_passphrase_is_asked_twice_and_refused_if_it_differs_or_is_empty() {
+        let mut m = mock(&["CANARY-bundle-7a", "CANARY-bundle-7a"]);
+        let p = new_bundle_passphrase(&mut m).unwrap();
+        assert_eq!(p.expose(), b"CANARY-bundle-7a");
+        assert_eq!(m.shown.len(), 2);
+        let mut m = mock(&["a-one", "a-two"]);
+        assert_eq!(
+            new_bundle_passphrase(&mut m).err(),
+            Some(AskError::Mismatch)
+        );
+        let mut m = mock(&["", ""]);
+        assert_eq!(new_bundle_passphrase(&mut m).err(), Some(AskError::Empty));
+    }
+
+    #[test]
     fn an_existing_passphrase_is_asked_once() {
         let mut m = mock(&["CANARY-pass-2d"]);
         assert_eq!(passphrase(&mut m).unwrap().expose(), b"CANARY-pass-2d");

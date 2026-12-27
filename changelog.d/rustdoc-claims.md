@@ -1,0 +1,21 @@
+---
+kind: fixed
+---
+Doc comments and `--help` text describe what `deliver`, the Cloudflare send, the place plan, import and `delete`
+do. New tests in `tests/rustdoc_claims.rs`; the sentence-by-sentence census is `docs/CLAIMS-RUSTDOC.md`.
+
+In 0.1.5 through 0.3.13 the docs said that a failed placement or Cloudflare send leaves the target or every secret as it was; that was incorrect when the ledger could not be written after the write, because the new value is then already in place.
+
+In 0.3.13 the docs of `cf::apply` and `cf::verify` spoke of a secret older than the store's latest version; that was incorrect; they now say the version last sent is not the store's latest.
+
+In 0.3.13 the docs of `State::Drifted` said the target holds no version the ledger placed; that was incorrect; they now say it holds neither the latest value nor the version the ledger last placed there.
+
+In 0.3.13 the docs of the place plan said a changed target or store refuses it; that was incorrect; they now say a changed placement state refuses it.
+
+In 0.3.13 the docs of `apply_import` and `ImportReport::added` said added names come with all their versions; that was incorrect; they now say a name deleted here comes back as one new version.
+
+In 0.3.13 the `delete` help said "a person only"; that was incorrect; it now says the name is typed back or given with `--confirm`.
+
+In 0.3.13 the docs said the installer's Secrets step asks for the secrets; that was incorrect; they now say it stores what the caller gives or asks to have generated.
+
+The docs of `plan`, `plan_place` and `SecretRequest::rotate` now say what each reads and takes.
