@@ -692,3 +692,26 @@ fn a_directory_where_the_target_file_goes_plans_update_and_fails_to_apply() {
     );
     assert_eq!(apply.status.code(), Some(1));
 }
+
+#[test]
+fn a_multi_line_value_plans_create_for_an_env_file_and_fails_to_apply() {
+    let r = Run::new();
+    r.put("A", "one\ntwo");
+    let target = r.path("app.env");
+    let manifest = r.path("manifest.json");
+    let body = serde_json::json!({"placements": [{"name": "A", "env_file": target, "var": "A"}]});
+    std::fs::write(&manifest, body.to_string()).unwrap();
+    let plan = r.cmd(&["deliver", "plan", &manifest], "");
+    assert!(
+        lines(&plan)[0].starts_with("A create"),
+        "{:?}",
+        lines(&plan)
+    );
+    let apply = r.cmd(&["deliver", "apply", &manifest], "");
+    assert!(
+        lines(&apply)[0].starts_with("A failed"),
+        "{:?}",
+        lines(&apply)
+    );
+    assert!(!std::path::Path::new(&target).exists());
+}
