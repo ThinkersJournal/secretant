@@ -130,3 +130,31 @@ fn verify_writes_nothing_so_the_setting_does_not_limit_it() {
     let o = deliver(&r, only(&[&r.inside]), "verify", &[&t]);
     assert_eq!(o.status.code(), Some(0), "{o:?}");
 }
+
+/// A target given as a bare file name is in the directory the command runs in.
+#[test]
+fn a_bare_file_name_is_judged_by_the_directory_the_command_runs_in() {
+    let r = rig();
+    let manifest = r.dir.path().join("m.json");
+    std::fs::write(&manifest, r#"{"placements":[{"name":"n","file":"bare"}]}"#).unwrap();
+    let apply = |cwd: &Path| {
+        Command::new(env!("CARGO_BIN_EXE_secretant"))
+            .current_dir(cwd)
+            .arg("--store")
+            .arg(r.dir.path().join("s.secretant"))
+            .args(["--passphrase-env", "deliver", "apply"])
+            .arg(&manifest)
+            .env("SECRETANT_PASSPHRASE", PASS)
+            .env("SECRETANT_DELIVERY_TARGETS", &r.inside)
+            .output()
+            .unwrap()
+    };
+    refused(&apply(&r.outside));
+    assert!(!r.outside.join("bare").exists());
+    let o = apply(&r.inside);
+    assert_eq!(o.status.code(), Some(0), "{o:?}");
+    assert_eq!(
+        std::fs::read_to_string(r.inside.join("bare")).unwrap(),
+        VALUE
+    );
+}

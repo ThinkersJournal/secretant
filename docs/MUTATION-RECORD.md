@@ -245,3 +245,10 @@ The 7 `secretant-mcp` mutants are the same in both builds; each is caught in at 
 ## `check_backup` after #79 (2026-12-26, `6d81028`)
 
 `cargo mutants -p secretant -f src/maintain.rs --re check_backup --no-shuffle --jobs 1`, both profiles at `opt-level = 2`, tests `--lib --test delete --test flipped_bytes --test readme_claims --test cli`, unmutated baseline 82 s: 5 mutants = 4 caught + 1 unviable + 0 missed.
+
+## ROADMAP rows 15 to 19 (2026-12-26 and 2026-12-27)
+
+`cargo mutants -p secretant --features test-base-url --in-diff`, `--no-shuffle --jobs 1`, both profiles at `opt-level = 2`, each on the Rust diff of its rows.
+
+- Rows 15, 16 and 19: 19 mutants = 13 caught, 4 missed, 2 unviable. The misses were in `now_unix` and `host_of`; each got a unit test, and a rerun of those 4 caught all 4.
+- Rows 17 and 18 (`ce24ce2..ce1fbf2` of `src/main.rs` and `src/store.rs`; tests `--lib --bins --test retire --test delivery_targets --test rotate_by --test cli --test delete --test own_schema --test readme_claims`; baseline 155 s, limit 775 s): 27 mutants = 26 caught, 1 missed. The miss, the guard on an empty parent directory in `allowed_by_delivery_targets`, was a gap: a target given as a bare file name had no test. `a_bare_file_name_is_judged_by_the_directory_the_command_runs_in` was added after the run and fails with that change hand-applied.

@@ -143,3 +143,35 @@ fn doctor_counts_the_versions_that_can_be_retired_and_still_exits_0() {
         assert!(!out(&o).contains("retired"), "{days:?} {args:?}");
     }
 }
+
+#[test]
+fn the_dropped_values_stay_in_prev_until_the_next_change_and_in_an_earlier_backup() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = made(&dir);
+    let backup = dir.path().join("backup.json");
+    let prev = dir.path().join("s.secretant.prev");
+    let ok = |store: &Path, days: Option<&str>, args: &[&str], input: &str| {
+        let o = cli(store, days, args, input);
+        assert_eq!(o.status.code(), Some(0), "{args:?}: {o:?}");
+        o
+    };
+    ok(&path, None, &["backup", backup.to_str().unwrap()], "");
+    ok(&path, Some("0"), &["retire", "n", "--apply"], "");
+    assert_eq!(kept(&path), [3]);
+
+    let copy = dir.path().join("copy.json");
+    std::fs::copy(&prev, &copy).unwrap();
+    for held in [&copy, &backup] {
+        let o = ok(held, None, &["get", "n", "--version", "1"], "");
+        assert_eq!(out(&o), "v1");
+    }
+
+    ok(&path, None, &["put", "other"], "x");
+    std::fs::copy(&prev, &copy).unwrap();
+    assert_eq!(kept(&copy), [3], "the next change overwrote the copy");
+    assert_eq!(
+        kept(&backup),
+        [1, 2, 3],
+        "the earlier backup still has them"
+    );
+}
