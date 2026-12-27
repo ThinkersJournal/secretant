@@ -74,6 +74,8 @@ Made 2026-12-25 by reading; nothing here was run for this list. Base: `9571ccc`.
 | 99, 101 | the library calls do not read `SECRETANT_DELIVERY_TARGETS` or `SECRETANT_EGRESS_ALLOW` | `library_delivery_does_not_read_delivery_targets`, `library_cloudflare_calls_do_not_read_egress_allow` (feature `test-base-url`) |
 | 100 | the dropped values stay in `.prev` until the next change and in an earlier backup | `the_dropped_values_stay_in_prev_until_the_next_change_and_in_an_earlier_backup` |
 | 152 | the store crate does not depend on the agent face or its trail | `the_store_crate_depends_on_nothing_of_the_agent_face` |
+| 100 | an export bundle made earlier keeps retired values; a dropped version answers `no such entry` | `a_bundle_made_earlier_still_holds_a_retired_version_and_the_store_says_no_such_entry` |
+| 130 | a dry-run line counts the bundle's versions; a deleted name comes back as one | `a_dry_run_counts_the_bundles_versions_and_a_deleted_name_comes_back_as_one` |
 
 ## `crates/secretant-mcp/README.md`
 
