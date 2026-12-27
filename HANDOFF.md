@@ -13,7 +13,7 @@ Rewritten 2026-12-24 by the lane. Current state only; history is in git.
 - Public-wording rule (PM): describe only new behaviour, except the one sentence the PM ordered in #81's fragment.
 
 ## WAIT
-WAIT: #83 merged | check: gh pr view 83 --repo ThinkersJournal/secretant --json state | wake: 2026-12-27T00:17:00Z
+WAIT: #83 merged | check: gh pr view 83 --repo ThinkersJournal/secretant --json state | wake: 2026-12-27T00:52:00Z
 Held by pm-assist to 12-27T00:05Z (second PR of the day). Then: clean up as above, `git rebase --onto origin/main 9ef7d29 lane/secretant-d48-on-83`, open its PR if its gate passed.
 
 ## Held
