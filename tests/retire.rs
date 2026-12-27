@@ -68,7 +68,10 @@ fn without_apply_retire_only_says_which_versions_would_go() {
     let path = made(&dir);
     let o = cli(&path, Some("0"), &["retire", "n"], "");
     assert_eq!(o.status.code(), Some(0), "{o:?}");
-    assert_eq!(out(&o), "would retire n version 1\nwould retire n version 2\n");
+    assert_eq!(
+        out(&o),
+        "would retire n version 1\nwould retire n version 2\n"
+    );
     assert_eq!(kept(&path), [1, 2, 3]);
 }
 
@@ -116,7 +119,10 @@ fn the_setting_alone_never_deletes_on_put_rotate_get_or_doctor() {
         let o = cli(&path, Some("0"), &args, "v");
         assert_eq!(o.status.code(), Some(0), "{args:?} {o:?}");
     }
-    assert_eq!(cli(&path, Some("0"), &["doctor"], "").status.code(), Some(0));
+    assert_eq!(
+        cli(&path, Some("0"), &["doctor"], "").status.code(),
+        Some(0)
+    );
     assert_eq!(kept(&path), [1, 2, 3, 4]);
 }
 
