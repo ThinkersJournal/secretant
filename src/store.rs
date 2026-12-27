@@ -1541,8 +1541,7 @@ mod tests {
     #[test]
     fn a_version_is_retirable_from_the_second_its_successor_is_that_old() {
         let dir = tempfile::tempdir().unwrap();
-        let mut s =
-            FileStore::create_with_params(dir.path().join("s"), &pass("pw"), FAST).unwrap();
+        let mut s = FileStore::create_with_params(dir.path().join("s"), &pass("pw"), FAST).unwrap();
         for v in ["v1", "v2"] {
             s.put("a", SecretValue::from_string(v.into()), BTreeMap::new())
                 .unwrap();

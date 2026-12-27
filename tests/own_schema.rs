@@ -38,7 +38,9 @@ fn own_schema_parses_and_declares_the_settings_that_exist() {
     assert_eq!(targets.env.as_deref(), Some("SECRETANT_DELIVERY_TARGETS"));
     let days = schema.get("policy.rotate_by_days").expect("rotate_by_days");
     assert_eq!(days.env.as_deref(), Some("SECRETANT_ROTATE_BY_DAYS"));
-    let retire = schema.get("policy.retire_after_days").expect("retire_after");
+    let retire = schema
+        .get("policy.retire_after_days")
+        .expect("retire_after");
     assert_eq!(retire.env.as_deref(), Some("SECRETANT_RETIRE_AFTER_DAYS"));
     let pass = schema.get("unlock.passphrase").expect("unlock.passphrase");
     assert!(pass.secret, "the passphrase must be marked secret");
