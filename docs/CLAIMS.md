@@ -71,6 +71,9 @@ Made 2026-12-25 by reading; nothing here was run for this list. Base: `9571ccc`.
 | 147 | a failed trail append fails the call; the plain record is still written | `a_failed_trail_append_fails_the_call_and_the_plain_record_is_still_written` (new, feature `audit`) |
 | 158 | a second writer is refused | `a_handle_that_is_out_of_date_is_refused_and_the_other_entry_is_kept` |
 | 164 | package count; no HTTP or TLS crate | `the_default_dependency_tree_has_the_number_of_packages_the_readme_gives` (d46), CI job "Default build has no HTTP or TLS stack" |
+| 99, 101 | the library calls do not read `SECRETANT_DELIVERY_TARGETS` or `SECRETANT_EGRESS_ALLOW` | `library_delivery_does_not_read_delivery_targets`, `library_cloudflare_calls_do_not_read_egress_allow` (feature `test-base-url`) |
+| 100 | the dropped values stay in `.prev` until the next change and in an earlier backup | `the_dropped_values_stay_in_prev_until_the_next_change_and_in_an_earlier_backup` |
+| 152 | the store crate does not depend on the agent face or its trail | `the_store_crate_depends_on_nothing_of_the_agent_face` |
 
 ## `crates/secretant-mcp/README.md`
 
@@ -89,6 +92,9 @@ Made 2026-12-25 by reading; nothing here was run for this list. Base: `9571ccc`.
 | delivering twice | `delivering_twice_asks_again_and_answers_the_same` (d48) |
 | an unknown config key is refused; a cut or altered config does not start | `bad_invocations_fail_closed`, `a_host_config_cut_short_anywhere_is_refused_with_exit_1_and_says_it_is_not_valid`, `a_host_config_with_one_byte_changed_exits_1_without_starting` |
 | the server exits at start on a store it cannot open | `the_server_exits_at_start_on_a_store_it_cannot_open` (new, feature `stdio`) |
+| every key of `host.json` is required but a root's `agent_unreadable` | `a_host_config_needs_every_key_but_a_roots_agent_unreadable` (feature `stdio`) |
+| the ledger and the record are created if missing | `a_ledger_and_a_record_that_are_missing_are_created` |
+| the crate is not on crates.io | `this_crate_is_marked_as_never_published` |
 
 ## `docs/SERVICE-GUIDE.md`
 
