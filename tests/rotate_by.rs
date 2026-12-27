@@ -86,3 +86,14 @@ fn a_value_that_is_not_a_number_of_days_is_wrong_usage() {
         assert_eq!(o.status.code(), Some(2), "{bad:?}");
     }
 }
+
+#[test]
+fn header_only_doctor_lists_no_entry_as_due() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = made(&dir);
+    // The control: with no days of grace, a full doctor lists entries.
+    assert!(!due(&cli(&path, Some("0"), &["doctor"])).is_empty());
+    let o = cli(&path, Some("0"), &["doctor", "--header-only"]);
+    assert_eq!(due(&o), Vec::<String>::new());
+    assert_eq!(o.status.code(), Some(0));
+}
