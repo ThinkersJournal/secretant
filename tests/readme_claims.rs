@@ -349,6 +349,43 @@ fn deliver_says_each_word_and_keeps_a_ledger_beside_the_manifest() {
 }
 
 #[test]
+fn deliver_exits_0_when_all_is_well_and_1_when_a_placement_is_not() {
+    let r = Run::new();
+    r.put("A", "one");
+    let target = r.path("out");
+    let manifest = r.path("manifest.json");
+    let body = serde_json::json!({"placements": [{"name": "A", "file": target}]});
+    std::fs::write(&manifest, body.to_string()).unwrap();
+    let run = |verb: &str, word: &str, code: i32| {
+        let o = r.cmd(&["deliver", verb, &manifest], "");
+        let got: Vec<String> = lines(&o)
+            .iter()
+            .map(|l| l.split([' ', ':']).nth(1).unwrap_or("").to_string())
+            .collect();
+        assert_eq!(got, [word], "{verb}");
+        assert_eq!(o.status.code(), Some(code), "{verb} {word}");
+    };
+
+    run("plan", "create", 0);
+    run("apply", "placed", 0);
+    run("plan", "unchanged", 0);
+    run("verify", "in-sync", 0);
+
+    r.put("A", "two");
+    run("verify", "stale", 1);
+    std::fs::write(&target, "edited by hand").unwrap();
+    run("verify", "drifted", 1);
+
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        run("apply", "placed", 0);
+        std::fs::set_permissions(&target, std::fs::Permissions::from_mode(0o644)).unwrap();
+        run("verify", "loose-permissions", 1);
+    }
+}
+
+#[test]
 fn a_deleted_name_is_blocked_at_plan_and_every_env_file_line_names_the_variable() {
     let r = Run::new();
     r.put("A", "one");
@@ -417,4 +454,177 @@ fn a_deleted_name_that_returns_by_put_restore_or_import_is_delivered_again() {
     ok(&r.cmd(&import, &format!("{BUNDLE_PASS}\n")));
     assert_eq!(word("plan"), "unchanged");
     assert_eq!(word("verify"), "in-sync");
+}
+
+#[test]
+fn init_makes_the_parent_directory() {
+    let r = Run::empty();
+    let store = r.dir.path().join("a").join("b").join("store.json");
+    ok(&raw(&store, &["--passphrase-env", "init"], ""));
+    assert!(store.is_file());
+}
+
+#[test]
+fn init_recovery_reminds_on_stderr_and_the_value_follows_the_key_on_stdin() {
+    let r = Run::empty();
+    let init = r.cmd(&["init", "--recovery"], "");
+    ok(&init);
+    let key = text(&init.stdout).trim().to_string();
+    let err = text(&init.stderr);
+    assert!(err.contains("keep the recovery key"), "{err:?}");
+    assert!(!err.contains(&key), "the key is on standard error too");
+
+    let with_key = |args: &[&str], stdin: String| {
+        let mut full = vec!["--recovery-stdin"];
+        full.extend_from_slice(args);
+        raw(&r.store, &full, &stdin)
+    };
+    ok(&with_key(&["put", "A"], format!("{key}\none")));
+    assert_eq!(r.get("A"), "one");
+    ok(&with_key(&["rotate", "A"], format!("{key}\ntwo")));
+    assert_eq!(r.get("A"), "two");
+}
+
+#[test]
+fn the_previous_generation_is_there_at_once_after_init_with_a_second_wrap() {
+    let prev = |r: &Run| Path::new(&r.path("store.json.prev")).exists();
+
+    let plain = Run::new();
+    assert!(!prev(&plain), "a passphrase alone is written once");
+    plain.put("A", "one");
+    assert!(prev(&plain), "the first change leaves one");
+
+    let r = Run::empty();
+    ok(&r.cmd(&["init", "--recovery"], ""));
+    assert!(prev(&r));
+    // The operating system wrap needs no feature on Windows only.
+    if cfg!(windows) {
+        let r = Run::empty();
+        ok(&r.cmd(&["init", "--add-os"], ""));
+        assert!(prev(&r));
+    }
+}
+
+#[test]
+fn the_library_accepts_an_empty_value() {
+    use secretant::{FileStore, KdfParams, SecretValue, Store};
+    let r = Run::empty();
+    let pass = SecretValue::from_string(PASS.into());
+    let cheap = KdfParams {
+        m_kib: 64,
+        t: 1,
+        p: 1,
+    };
+    let mut s = FileStore::create_with_params(&r.store, &pass, cheap).unwrap();
+    s.put(
+        "E",
+        SecretValue::from_string(String::new()),
+        Default::default(),
+    )
+    .unwrap();
+    assert_eq!(s.get("E").unwrap().expose(), b"");
+}
+
+#[test]
+fn restore_test_says_the_backup_opens_and_counts_what_it_holds() {
+    let r = Run::new();
+    r.put("A", "one");
+    r.put("A", "two");
+    r.put("B", "three");
+    let dest = r.path("backup.json");
+    ok(&r.cmd(&["backup", &dest], ""));
+    assert_eq!(
+        lines(ok(&r.cmd(&["restore-test", &dest], ""))),
+        ["backup opens: 2 entries, 3 versions"]
+    );
+}
+
+#[test]
+fn the_no_terminal_message_lists_the_flags_that_unlock_the_store() {
+    let r = Run::new();
+    let new = r.path("new.json");
+    // The store is unlocked, so what is missing is the bundle passphrase.
+    let o = r.cmd(&["export", &new], "");
+    assert_eq!(
+        text(&o.stderr).trim(),
+        "secretant: no terminal to ask on: use --passphrase-stdin, --passphrase-env, --recovery-stdin or --os"
+    );
+}
+
+#[test]
+fn import_never_deletes_an_entry_the_bundle_does_not_have() {
+    let a = Run::new();
+    a.put("SHARED", "theirs");
+    let bundle = a.path("bundle.json");
+    ok(&a.cmd(
+        &["export", &bundle, "--bundle-passphrase-stdin"],
+        &format!("{BUNDLE_PASS}\n"),
+    ));
+    for conflict in ["keep", "replace"] {
+        let b = Run::new();
+        b.put("SHARED", "mine");
+        b.put("ONLY_MINE", "stays");
+        ok(&b.cmd(
+            &[
+                "import",
+                &bundle,
+                "--bundle-passphrase-stdin",
+                "--apply",
+                "--conflict",
+                conflict,
+            ],
+            &format!("{BUNDLE_PASS}\n"),
+        ));
+        assert_eq!(b.get("ONLY_MINE"), "stays", "{conflict}");
+    }
+}
+
+/// Run the cargo that built this test, in the crate's directory.
+fn cargo(args: &[&str]) -> Vec<String> {
+    let o = Command::new(env!("CARGO"))
+        .args(args)
+        .current_dir(env!("CARGO_MANIFEST_DIR"))
+        .output()
+        .unwrap();
+    lines(ok(&o))
+}
+
+#[test]
+fn the_service_guide_is_in_the_crate_package() {
+    let files = cargo(&["package", "-p", "secretant", "--list", "--allow-dirty"]);
+    assert!(
+        files
+            .iter()
+            .any(|f| f.replace('\\', "/") == "docs/SERVICE-GUIDE.md"),
+        "{files:?}"
+    );
+}
+
+#[test]
+fn the_default_dependency_tree_has_the_number_of_packages_the_readme_gives() {
+    let count = |target: &str| {
+        let tree = cargo(&[
+            "tree",
+            "--locked",
+            "-p",
+            "secretant",
+            "-e",
+            "normal",
+            "--prefix",
+            "none",
+            "--target",
+            target,
+        ]);
+        tree.iter()
+            .filter_map(|l| l.split_whitespace().next())
+            .collect::<std::collections::BTreeSet<_>>()
+            .len()
+    };
+    let windows = count("x86_64-pc-windows-msvc");
+    let linux = count("x86_64-unknown-linux-gnu");
+    let mac = count("aarch64-apple-darwin");
+    assert_eq!(linux, mac);
+    let readme = include_str!("../README.md");
+    let want = format!("**{windows} packages** on Windows and **{linux}** on Linux and macOS");
+    assert!(readme.contains(&want), "the README should say {want:?}");
 }

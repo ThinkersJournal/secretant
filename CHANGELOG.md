@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.3.13] — README: the default build's package count is given per platform
+
+The default build has 50 packages in its normal dependency tree on Windows and 49 on Linux and macOS, and `README.md` now says both. `tests/readme_claims.rs` checks those numbers and more of the README's sentences about `init`, the recovery key, `.prev`, empty values, `restore-test`, `import` and the crate package. The README names the library types a first reader had to guess. `secretant-mcp` moves to `rmcp` 3.17.0 and `tokio` 1.55.0.
+
 ## [0.3.12] — deliver: plan says blocked for an entry that is not in the store, verify says version-gone
 
 `deliver plan` prints `blocked`, with the reason, for a placement whose entry is not in the store (`secretant::plan` returns `Action::Blocked`). Every `blocked` and `failed` line has the form `NAME word: reason: TARGET`, and an env-file target ends with the variable in brackets. `verify` reports `version-gone` (`secretant::State::VersionGone`) when a target differs from the latest value and the version the ledger placed there is no longer in the store. Earlier versions, including the published 0.3.9, reported `update` for a deleted entry and `drifted` for a version no longer in the store; those lines now say `blocked` and `version-gone`.

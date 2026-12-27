@@ -203,3 +203,21 @@ Missed, by function:
 - `FileStore::drop_previous`, match guard `e.kind() == NotFound` replaced with `true`: a `.prev` that could not be removed was reported as success. Now covered by `dropping_the_previous_generation_reports_a_file_that_cannot_be_removed` (`tests/delete.rs`; passes). Rerun on `FileStore::drop_previous` alone (`--re 'FileStore::drop_previous'`, `--test delete`): 4 mutants, 4 caught, 0 missed (the `NotFound` guard replaced with `true` is now caught).
 - `FileStore::save`, the same guard on the read of the live file: equivalent. With the guard true the read error is ignored, and the rename that follows fails with the same `Io`.
 - `loopback_http_url`, `||` replaced with `&&` at `src/main.rs:388` (the `authority.is_empty() || authority.contains(['@', '\\', ' '])` refusal): equivalent for every input. An empty authority is refused by the host check and one with `@`, a backslash or a space by the host, port or bracket checks that follow, so the early refusal is a second layer that no input can tell apart from the later ones.
+
+## Code new in #81 (2026-12-24, `81da645`)
+
+**Invalid run, no counts:** `cargo mutants --workspace --in-diff` on the Rust diff from `9f0863a` listed 25 mutants and tested none: the unmutated baseline did not finish in 600 s.
+
+**Run with counts:** `cargo mutants -p <package> --in-diff` on the same Rust diff, one package at a time, `--no-shuffle --jobs 1`, both profiles at `opt-level = 2`, after a timed unmutated baseline.
+
+| Package | Tests | Baseline | Limit per mutant | Mutants | Caught | Missed | Unviable |
+|---|---|---|---|---|---|---|---|
+| `secretant` | `--lib --bins --test cli --test readme_claims` | 137 s | 685 s | 18 | 13 | 2 | 3 |
+| `secretant-mcp` | `--lib --test status_words` | 3 s | 300 s | 7 | 7 | 0 | 0 |
+
+Both misses are in `state_of`, on the guard `v < info.latest && held == old` (`src/deliver.rs:349`); both survived the run.
+
+- `<` replaced with `<=`: judged equivalent by reading, not proven. With `v == latest` and equal bytes, the function has already returned `in-sync` or `loose-permissions`.
+- `&&` replaced with `||`: a gap in the tests of that run. A hand edit of a file placed from an older version would read `stale`, not `drifted`. The test `deliver_exits_0_when_all_is_well_and_1_when_a_placement_is_not` was added after the run; with the change hand-applied it fails by name (`verify` says `stale`, expected `drifted`; 2026-12-25).
+
+**Code new after #81** (the diff from `0059f128`): its Rust changes are all in tests, and `cargo mutants --workspace --list --in-diff` on it listed no mutants (the same command lists 25 on #81's diff), 2026-12-25.
