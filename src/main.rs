@@ -950,6 +950,10 @@ fn go(cli: Cli, ask: &mut dyn Ask) -> Result<ExitCode, Fail> {
         }
         Cmd::Deliver { mode, manifest } => {
             let placements = read_manifest(&manifest)?;
+            // `verify` writes nothing.
+            if !matches!(mode, Mode::Verify) {
+                allowed_by_delivery_targets(&placements)?;
+            }
             let s = open(&path, &how, &mut input, ask)?;
             let mut ledger_name = std::ffi::OsString::from(&manifest);
             ledger_name.push(".ledger.json");
@@ -1005,6 +1009,34 @@ fn go(cli: Cli, ask: &mut dyn Ask) -> Result<ExitCode, Fail> {
             })
         }
     }
+}
+
+/// The setting `delivery.targets`, from `SECRETANT_DELIVERY_TARGETS`: the directories `deliver` may
+/// write in (and below), written like `PATH`. It names no target, so it can only refuse. Unset
+/// limits nothing; set, it refuses the whole manifest before the store is opened if any file is
+/// elsewhere, an empty list included. Directories are compared as the system resolves them, and one
+/// that cannot be resolved allows nothing and is allowed nothing.
+fn allowed_by_delivery_targets(placements: &[Placement]) -> Result<(), Fail> {
+    let Some(list) = std::env::var_os("SECRETANT_DELIVERY_TARGETS") else {
+        return Ok(());
+    };
+    let allowed: Vec<PathBuf> = std::env::split_paths(&list)
+        .filter_map(|d| std::fs::canonicalize(d).ok())
+        .collect();
+    for (i, p) in placements.iter().enumerate() {
+        let parent = match p.target.path().parent() {
+            Some(d) if !d.as_os_str().is_empty() => d,
+            _ => std::path::Path::new("."),
+        };
+        let inside = std::fs::canonicalize(parent)
+            .is_ok_and(|d| allowed.iter().any(|a| d.starts_with(a)));
+        if !inside {
+            return Err(Fail::Detail(format!(
+                "placements[{i}] is not in a directory SECRETANT_DELIVERY_TARGETS allows; nothing was written"
+            )));
+        }
+    }
+    Ok(())
 }
 
 fn deliver_fail(e: DeliverError) -> Fail {

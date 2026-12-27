@@ -37,6 +37,12 @@ description = "the hosts secretant cloudflare may call, comma separated; unset a
 env = "SECRETANT_EGRESS_ALLOW"
 
 [[value]]
+key = "delivery.targets"
+type = "string"
+description = "the directories deliver may write in, written like PATH; unset limits nothing"
+env = "SECRETANT_DELIVERY_TARGETS"
+
+[[value]]
 key = "unlock.passphrase"
 type = "string"
 secret = true
