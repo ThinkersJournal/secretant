@@ -110,7 +110,7 @@ fn help_lists_every_command_the_readme_names() {
         .filter_map(|l| l.strip_prefix("  "))
         .filter_map(|l| l.split_whitespace().next())
         .collect();
-    for command in "init put rotate get list delete run backup restore-test restore doctor export import deliver cloudflare".split(' ') {
+    for command in "init put rotate get list delete retire run backup restore-test restore doctor export import deliver cloudflare".split(' ') {
         // `cloudflare` is listed only by a build with that feature.
         if command == "cloudflare" && !cfg!(feature = "cloudflare") {
             continue;
