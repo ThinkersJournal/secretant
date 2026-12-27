@@ -2,7 +2,7 @@
 kind: fixed
 ---
 Doc comments and `--help` text describe what `deliver`, the Cloudflare send, the place plan, import and `delete`
-do. New tests in `tests/rustdoc_claims.rs`; the sentence-by-sentence census is `docs/CLAIMS-RUSTDOC.md`.
+do. New tests in `tests/rustdoc_claims.rs`.
 
 In 0.1.5 through 0.3.13 the docs said that a failed placement or Cloudflare send leaves the target or every secret as it was; that was incorrect when the ledger could not be written after the write, because the new value is then already in place.
 
