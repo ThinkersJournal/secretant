@@ -641,3 +641,40 @@ fn the_default_dependency_tree_has_the_number_of_packages_the_readme_gives() {
     let want = format!("**{windows} packages** on Windows and **{linux}** on Linux and macOS");
     assert!(readme.contains(&want), "the README should say {want:?}");
 }
+
+#[test]
+fn the_store_crate_depends_on_nothing_of_the_agent_face() {
+    let tree = cargo(&[
+        "tree",
+        "--locked",
+        "-p",
+        "secretant",
+        "--all-features",
+        "-e",
+        "normal",
+        "--prefix",
+        "none",
+        "--target",
+        "all",
+    ]);
+    let names: Vec<&str> = tree
+        .iter()
+        .filter_map(|l| l.split_whitespace().next())
+        .collect();
+    assert!(
+        names.contains(&"serde_json"),
+        "the tree was read: {names:?}"
+    );
+    for agent in [
+        "secretant-mcp",
+        "auditant",
+        "rmcp",
+        "user-request",
+        "rusqlite",
+    ] {
+        assert!(
+            !names.contains(&agent),
+            "{agent} is in the store crate's tree"
+        );
+    }
+}

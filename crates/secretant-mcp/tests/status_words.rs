@@ -389,3 +389,18 @@ fn the_denied_hint_names_hello_only_in_a_build_without_it() {
     assert!(hint.contains("declined"), "{hint}");
     assert_eq!(hint.contains("`hello`"), !cfg!(feature = "hello"), "{hint}");
 }
+
+#[test]
+fn a_ledger_and_a_record_that_are_missing_are_created() {
+    let r = rig(Mode::Plain);
+    let (ledger, record) = (
+        r._dir.path().join("ledger.json"),
+        r._dir.path().join("rec.jsonl"),
+    );
+    assert!(!ledger.exists() && !record.exists());
+    assert_eq!(
+        word(&r.face, "deliver", &r.safe.join("db.secret")),
+        "placed"
+    );
+    assert!(ledger.is_file() && record.is_file());
+}

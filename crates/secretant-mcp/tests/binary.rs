@@ -258,3 +258,44 @@ fn a_host_config_with_one_byte_changed_exits_1_without_starting() {
         assert_eq!(code, Some(1), "byte {i}");
     }
 }
+
+/// README: which keys of `host.json` are required.
+#[test]
+fn a_host_config_needs_every_key_but_a_roots_agent_unreadable() {
+    let whole: serde_json::Value = serde_json::from_str(HOST).unwrap();
+    for key in whole.as_object().unwrap().keys() {
+        let mut less = whole.clone();
+        less.as_object_mut().unwrap().remove(key);
+        let (code, err) = exit_code_with_config(less.to_string().as_bytes());
+        assert_eq!(code, Some(1), "without {key}");
+        assert!(
+            err.contains("the config file is not valid"),
+            "without {key}: {err}"
+        );
+    }
+    // A root needs `path`; `agent_unreadable` may be left out, and the config is then read (the
+    // server gets as far as the store, which this config does not have).
+    for (root, says) in [
+        (
+            serde_json::json!({"agent_unreadable": true}),
+            "the config file is not valid",
+        ),
+        (
+            serde_json::json!({"path": "r"}),
+            "the store could not be opened",
+        ),
+    ] {
+        let mut with = whole.clone();
+        with["roots"] = serde_json::json!([root]);
+        let (code, err) = exit_code_with_config(with.to_string().as_bytes());
+        assert_eq!(code, Some(1), "{root}");
+        assert!(err.contains(says), "{root}: {err}");
+    }
+}
+
+/// README: the server is a workspace member and is not on crates.io.
+#[test]
+fn this_crate_is_marked_as_never_published() {
+    let manifest = include_str!("../Cargo.toml");
+    assert!(manifest.lines().any(|l| l.trim() == "publish = false"));
+}

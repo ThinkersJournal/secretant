@@ -51,7 +51,7 @@ The crate is a workspace member of the SecretAnt repository and is not on crates
 
     secretant-mcp --config host.json
 
-The person who owns the machine writes `host.json`; an agent never supplies it. Every key is required, and an unknown key is refused:
+The person who owns the machine writes `host.json`; an agent never supplies it. Every key is required except a root's `agent_unreadable`, which is `false` when left out; an unknown key is refused:
 
     {"role": "deploy", "prefixes": ["APP_"], "store": "C:/ops/store.json",
      "ledger": "C:/ops/ledger.json", "record": "C:/ops/record.log",
