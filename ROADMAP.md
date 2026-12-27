@@ -35,6 +35,7 @@ Smallest set that lets ConfigurAnt publish its adapter (rows 1-3) and lets the H
 | 17 | Setting `delivery.targets`: named targets a manifest can refer to (DESIGN 6.1) | 5, 10 |
 | 18 | Setting `retire_after`: drop old versions after a time (DESIGN 6.1) | 10, 15; destroys data, so off by default and never on read |
 | 19 | Setting `egress.allow` with the test DESIGN section 2 asks for (no outbound call except to a named target) | 6, 10; built restrict-only for `secretant cloudflare`: unset changes nothing, so it is not DESIGN section 2's deny-by-default, and the manifest still names the target |
+| 20 | `deliver plan` must not say `create` or `update` where `apply` cannot succeed for an environment file: a value with a line break or bytes that are not text (or a bad variable name). Plan says so instead | 5; red first. Today, for a two-line value: `plan` prints `NAME create: TARGET (VAR)` and exits 0; `apply` prints `NAME failed: the value does not fit that kind of target: TARGET (VAR)` and exits 1. The current limit is stated in the README; `a_multi_line_value_plans_create_for_an_env_file_and_fails_to_apply` pins it and changes with this row |
 
 ## NOT in v1
 
