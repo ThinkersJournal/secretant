@@ -37,6 +37,12 @@ description = "the hosts secretant cloudflare may call, comma separated; unset a
 env = "SECRETANT_EGRESS_ALLOW"
 
 [[value]]
+key = "policy.retire_after_days"
+type = "int"
+description = "how many days a version must have been replaced for retire --apply to drop it; unset refuses retire"
+env = "SECRETANT_RETIRE_AFTER_DAYS"
+
+[[value]]
 key = "unlock.passphrase"
 type = "string"
 secret = true

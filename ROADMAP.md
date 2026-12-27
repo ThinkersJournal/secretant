@@ -33,7 +33,7 @@ Smallest set that lets ConfigurAnt publish its adapter (rows 1-3) and lets the H
 | 15 | Setting `policy.rotate_by_days`: `doctor` warns about each entry not changed for that many days (DESIGN 6.1 `rotate_by` default horizons) | 7, 10; `tests/rotate_by.rs`, red first |
 | 16 | Setting `keywrap.methods`: which wraps `init` adds when no flag says (DESIGN 6.1) | 10; built restrict-only: the list can refuse a wrap, never add one. A setting that adds a wrap stays unbuilt, because an ambient variable would then give one more way to open a store that the owner did not type |
 | 17 | Setting `delivery.targets`: named targets a manifest can refer to (DESIGN 6.1) | 5, 10 |
-| 18 | Setting `retire_after`: drop old versions after a time (DESIGN 6.1) | 10, 15; destroys data, so off by default and never on read |
+| 18 | Setting `retire_after`: how old a replaced version must be to be dropped (DESIGN 6.1) | 10, 15; destroys data, so only `retire NAME --apply` drops; the setting alone never does, on a write or a read |
 | 19 | Setting `egress.allow` with the test DESIGN section 2 asks for (no outbound call except to a named target) | 6, 10; built restrict-only for `secretant cloudflare`: unset changes nothing, so it is not DESIGN section 2's deny-by-default, and the manifest still names the target |
 
 ## NOT in v1

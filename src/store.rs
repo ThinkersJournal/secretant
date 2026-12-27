@@ -819,6 +819,44 @@ impl FileStore {
         Ok((v.at, v.meta.clone()))
     }
 
+    /// The versions of `name` that were replaced at `replaced_by` (seconds since the Unix epoch) or
+    /// earlier: what [`FileStore::retire`] would drop. The latest version is never one of them.
+    pub fn retirable(&self, name: &str, replaced_by: u64) -> Result<Vec<u32>, StoreError> {
+        let list = self.versions(name)?;
+        Ok(list
+            .windows(2)
+            .filter(|pair| pair[1].at <= replaced_by)
+            .map(|pair| pair[0].v)
+            .collect())
+    }
+
+    /// Drop, with their values, the versions [`FileStore::retirable`] names, and return them. It cannot
+    /// be undone from this file; `<path>.prev` and any backup still hold them. Numbering goes on.
+    pub fn retire(&mut self, name: &str, replaced_by: u64) -> Result<Vec<u32>, StoreError> {
+        let gone = self.retirable(name, replaced_by)?;
+        if gone.is_empty() {
+            return Ok(gone);
+        }
+        let list = self
+            .payload
+            .entries
+            .get_mut(name)
+            .ok_or(StoreError::NotFound)?;
+        let (dropped, kept): (Vec<_>, Vec<_>) = std::mem::take(list)
+            .into_iter()
+            .partition(|x| gone.contains(&x.v));
+        *list = kept;
+        if let Err(e) = self.save() {
+            // Keep memory and disk the same: put them back in order.
+            if let Some(list) = self.payload.entries.get_mut(name) {
+                list.extend(dropped);
+                list.sort_by_key(|x| x.v);
+            }
+            return Err(e);
+        }
+        Ok(gone)
+    }
+
     /// Copy every entry, every version and its metadata into `bundle`, which
     /// must be empty (a store just created with the bundle's own passphrase).
     /// The export bundle is a store file with one passphrase wrap: its format is
@@ -1498,6 +1536,24 @@ mod tests {
 
     fn new_store(dir: &tempfile::TempDir) -> FileStore {
         FileStore::create_with_params(dir.path().join("s.secretant"), &pass("pw"), FAST).unwrap()
+    }
+
+    #[test]
+    fn a_version_is_retirable_from_the_second_its_successor_is_that_old() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut s =
+            FileStore::create_with_params(dir.path().join("s"), &pass("pw"), FAST).unwrap();
+        for v in ["v1", "v2"] {
+            s.put("a", SecretValue::from_string(v.into()), BTreeMap::new())
+                .unwrap();
+        }
+        let replaced = s.version_info("a", 2).unwrap().0;
+        assert_eq!(s.retirable("a", replaced - 1).unwrap(), Vec::<u32>::new());
+        assert_eq!(s.retirable("a", replaced).unwrap(), [1]);
+        // The latest is never one of them, however late the time.
+        assert_eq!(s.retire("a", u64::MAX).unwrap(), [1]);
+        assert_eq!(s.retire("a", u64::MAX).unwrap(), Vec::<u32>::new());
+        assert_eq!(s.get("a").unwrap().expose(), b"v2");
     }
 
     #[test]
