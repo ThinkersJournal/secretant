@@ -1028,8 +1028,8 @@ fn allowed_by_delivery_targets(placements: &[Placement]) -> Result<(), Fail> {
             Some(d) if !d.as_os_str().is_empty() => d,
             _ => std::path::Path::new("."),
         };
-        let inside = std::fs::canonicalize(parent)
-            .is_ok_and(|d| allowed.iter().any(|a| d.starts_with(a)));
+        let inside =
+            std::fs::canonicalize(parent).is_ok_and(|d| allowed.iter().any(|a| d.starts_with(a)));
         if !inside {
             return Err(Fail::Detail(format!(
                 "placements[{i}] is not in a directory SECRETANT_DELIVERY_TARGETS allows; nothing was written"
