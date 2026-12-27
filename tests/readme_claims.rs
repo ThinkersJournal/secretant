@@ -641,3 +641,54 @@ fn the_default_dependency_tree_has_the_number_of_packages_the_readme_gives() {
     let want = format!("**{windows} packages** on Windows and **{linux}** on Linux and macOS");
     assert!(readme.contains(&want), "the README should say {want:?}");
 }
+
+#[test]
+fn a_piped_value_loses_one_final_line_break_and_keeps_the_inner_ones() {
+    let r = Run::new();
+    r.put("A", "x\ny\n\n");
+    assert_eq!(r.get("A"), "x\ny\n");
+    r.put("B", "x\r\n");
+    assert_eq!(r.get("B"), "x");
+}
+
+#[test]
+fn zero_days_names_every_entry_as_due() {
+    let r = Run::new();
+    r.put("A", "one");
+    r.put("B", "two");
+    let o = Command::new(env!("CARGO_BIN_EXE_secretant"))
+        .arg("--store")
+        .arg(&r.store)
+        .args(["--passphrase-env", "doctor"])
+        .env("SECRETANT_PASSPHRASE", PASS)
+        .env("SECRETANT_ROTATE_BY_DAYS", "0")
+        .output()
+        .unwrap();
+    let out = text(&ok(&o).stdout);
+    assert!(out.contains("warn A: not changed for 0 days"), "{out}");
+    assert!(out.contains("warn B: not changed for 0 days"), "{out}");
+}
+
+#[test]
+fn a_directory_where_the_target_file_goes_plans_update_and_fails_to_apply() {
+    let r = Run::new();
+    r.put("A", "one");
+    let target = r.path("in-the-way");
+    std::fs::create_dir(&target).unwrap();
+    let manifest = r.path("manifest.json");
+    let body = serde_json::json!({"placements": [{"name": "A", "file": target}]});
+    std::fs::write(&manifest, body.to_string()).unwrap();
+    let plan = r.cmd(&["deliver", "plan", &manifest], "");
+    assert!(
+        lines(&plan)[0].starts_with("A update"),
+        "{:?}",
+        lines(&plan)
+    );
+    let apply = r.cmd(&["deliver", "apply", &manifest], "");
+    assert!(
+        lines(&apply)[0].starts_with("A failed"),
+        "{:?}",
+        lines(&apply)
+    );
+    assert_eq!(apply.status.code(), Some(1));
+}
