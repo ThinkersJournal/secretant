@@ -10,15 +10,15 @@ Rewritten 2026-12-24 by the lane. Current state only; history is in git.
 
 ## WAIT
 WAIT: 12-28 PR window | check: date -u (at or after 2026-12-28T00:05Z) | wake: 2026-12-28T00:09:00Z
-Then open the one PR from lane/secretant-d55 (item 0).
+Then open the one PR from lane/secretant-d58 (item 0).
 
 ## Held
 - `run_with_secret`: trigger is a user-request release with SecretRun (OneUse) on crates.io; owner consent lane. Rulings in docs/DESIGN-RUN-WITH-SECRET.md. No MCP tool until then.
 - ROADMAP row 8 remainder waits on the Humboldt installer owner.
 
 ## Next, in order
-0. **One PR in the 12-28 window (pm-ants):** lane/secretant-d55 (c41fa21, pushed; worktree C:/Projects/secretant-wt-d52) = d52 rebased on main 865432e: d51 + rows 15-19 (17, 18 restrict-only) + wire.rs fix + live Cloudflare run text. Full gate on c41fa21 green (2026-12-27: fmt, clippy, tests, test-base-url, mcp without hello, deny). PR must say: README side moved for `--passphrase-env` (exit 2 with a name, 0 without); egress.allow is restrict-only, not DESIGN's deny-by-default; vendored openssl-src 400 (linux-secret-service passed on d51). After merge delete d47, d48, d48-on-83, d49, d49-on-83, d50, d51, d52, d53, d54, d55 and temp worktrees wt-d52, wt-d53, wt-claims, wt-followup.
-0a. Mutation for rows 15-19 is done and recorded on d56. Two more branches off d55's c41fa21, pushed, not yet in d55 and not gated whole: lane/secretant-d56 (3792de3; worktree wt-d56; README sentence tests, CLAIMS rows, mutation record) and lane/secretant-d57 (570cdc2; wt-d57; README answers from a reader round, trial record). Plan: merge both into d55 before the 12-28 PR and gate the result whole, unless pm-ants says otherwise. After the PR merges delete d56, d57 and both worktrees too.
+0. **One PR in the 12-28 window (pm-ants):** lane/secretant-d58 (47f14bb, pushed; worktree C:/Projects/secretant-wt-d52) = d55's c41fa21 (d52 on main 865432e: d51 + rows 15-19 + wire.rs fix + live Cloudflare run text) + merge commits of d56 (README sentence tests, mutation record) and d57 (reader-round README answers). Whole gate at 47f14bb: script scratchpad d55-gate.sh, log d58-gate.log; not finished when written. PR must say: README side moved for `--passphrase-env` (exit 2 with a name, 0 without); egress.allow is restrict-only, not DESIGN's deny-by-default; vendored openssl-src 400 (linux-secret-service passed on d51); total and hand-written diff chars. After merge delete d47, d48, d48-on-83, d49, d49-on-83, d50 to d58 and temp worktrees wt-d52, wt-d53, wt-claims, wt-followup, wt-d56, wt-d57.
+0a. Mutation for rows 15-19 is done and recorded in docs/MUTATION-RECORD.md (on d58).
 0c. Cloudflare live run is done (private record C:/Projects/.lane-state/secretant-cf-live/RECORD.md); token revoke and Worker delete are CireSnave's board item. Nothing to do.
 1. #81's mutation record is done, on d46: 25 mutants, 20 caught, 2 missed, 3 unviable. d47 is stacked on the old d46 commit ef8d02d: `git rebase --onto <d46 as merged> ef8d02d`.
 2a. d48 is now lane/secretant-d48-on-83 (f173de0, on #83's head, worktree C:/Projects/secretant-wt-followup): fixes for the 3 Low in #81's review, secretant-mcp README claim tests, ROADMAP status line. Gate 2026-12-26 at f173de0: fmt, clippy, full suite with hello rc=0; mutation run 8 = 6 caught, 2 unviable, recorded at a186243 (docs only since). Delete old lane/secretant-d48 after its PR merges.
