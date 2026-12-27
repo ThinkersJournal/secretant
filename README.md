@@ -29,7 +29,7 @@ use std::{collections::BTreeMap, time::Duration};
 # let dir = tempfile::tempdir()?;
 let path = dir.path().join("store.json");
 let pass = || SecretValue::from_string("a long passphrase".into());
-// Cheap costs, for this example only: `FileStore::create` has safe defaults.
+// Passphrase-hashing (KDF) costs made tiny for this example only: `FileStore::create` has safe defaults.
 let cheap = KdfParams { m_kib: 64, t: 1, p: 1 };
 let mut store = FileStore::create_with_params(&path, &pass(), cheap)?;
 store.put("API_TOKEN", SecretValue::from_string("s3cret".into()), BTreeMap::new())?;
