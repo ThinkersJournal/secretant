@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Sentences of the rustdoc and the `--help` texts that no other test held (`docs/CLAIMS-RUSTDOC.md`).
+//! Sentences of the rustdoc and the `--help` texts that no other test held.
 
 // `cargo test --all-features` runs everything; the `cloudflare` module needs that feature.
 use secretant::installer::{
