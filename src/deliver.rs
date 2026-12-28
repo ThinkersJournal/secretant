@@ -7,9 +7,9 @@
 //! file; other lines are kept). Both are derived copies: the store stays the
 //! one source of truth.
 //!
-//! - [`plan`] reads and writes nothing; [`apply`] writes each target
-//!   atomically (a private temporary file, then a rename), so a target that
-//!   fails keeps its old content and stays [`State::Stale`]: never half-rotated.
+//! - [`plan`] writes nothing; [`apply`] writes each target atomically (a
+//!   private temporary file, then a rename), so a target whose write fails keeps
+//!   its old content, never half of the new one.
 //! - [`verify`] reports one [`State`] per placement. A report holds the
 //!   placement's index and a state, nothing from the value.
 //! - The [`Ledger`] records which version of which name was put where. It holds
@@ -67,7 +67,9 @@ pub struct Placement {
 pub enum DeliverError {
     /// The store refused (missing name, and so on).
     Store(StoreError),
-    /// The target could not be read or written; it was left as it was.
+    /// The target or the ledger could not be read or written. A target that could
+    /// not be written was left as it was; one whose ledger record failed already
+    /// holds the new value.
     Io,
     /// The target's parent directory does not exist; nothing was written.
     ParentMissing,
@@ -86,7 +88,7 @@ impl std::fmt::Display for DeliverError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             DeliverError::Store(e) => e.fmt(f),
-            DeliverError::Io => f.write_str("a target could not be read or written"),
+            DeliverError::Io => f.write_str("a target or the ledger could not be read or written"),
             DeliverError::ParentMissing => {
                 f.write_str("the target's parent directory does not exist")
             }
@@ -105,7 +107,8 @@ pub enum State {
     InSync,
     /// Holds an older version this ledger placed; a new value is waiting.
     Stale,
-    /// Holds a value that is no version the ledger placed: edited by hand.
+    /// Holds neither the latest value nor the version the ledger last placed there,
+    /// as after a hand edit.
     Drifted,
     /// Differs from the latest, and the version the ledger placed is no longer in the store (the name
     /// was deleted and put again, or an older backup was restored), so the target cannot be compared
@@ -223,21 +226,35 @@ impl Ledger {
         key: &str,
         version: u32,
     ) -> Result<(), DeliverError> {
-        match self
+        let found = self
             .file
             .placed
-            .iter_mut()
-            .find(|r| r.name == name && r.target == key)
-        {
-            Some(r) => r.version = version,
-            None => self.file.placed.push(Record {
-                name: name.to_string(),
-                target: key.to_string(),
-                version,
-            }),
+            .iter()
+            .position(|r| r.name == name && r.target == key);
+        let before = match found {
+            Some(i) => Some(std::mem::replace(&mut self.file.placed[i].version, version)),
+            None => {
+                self.file.placed.push(Record {
+                    name: name.to_string(),
+                    target: key.to_string(),
+                    version,
+                });
+                None
+            }
+        };
+        let written = serde_json::to_vec_pretty(&self.file)
+            .map_err(|_| DeliverError::Io)
+            .and_then(|text| write_private_atomic(&self.path, &text).map_err(|_| DeliverError::Io));
+        // What is in memory stays what is in the file.
+        if written.is_err() {
+            match (found, before) {
+                (Some(i), Some(v)) => self.file.placed[i].version = v,
+                _ => {
+                    self.file.placed.pop();
+                }
+            }
         }
-        let text = serde_json::to_vec_pretty(&self.file).map_err(|_| DeliverError::Io)?;
-        write_private_atomic(&self.path, &text).map_err(|_| DeliverError::Io)
+        written
     }
 }
 
@@ -373,9 +390,10 @@ pub fn plan(store: &dyn Store, ledger: &Ledger, placements: &[Placement]) -> Vec
 }
 
 /// Place the latest value of each name at its target. Each target is written
-/// atomically and the ledger is updated only after it succeeds, so a failure
-/// leaves that target as it was (stale, never half-rotated) and the others
-/// proceed.
+/// atomically and the ledger is updated only after it succeeds, so a target that
+/// cannot be written stays as it was (never half-rotated) and the others
+/// proceed. If the target is written but the ledger cannot be, the placement
+/// reports [`DeliverError::Io`] and the target holds the new value.
 pub fn apply(store: &dyn Store, ledger: &mut Ledger, placements: &[Placement]) -> Vec<Outcome> {
     placements
         .iter()
@@ -495,7 +513,7 @@ mod tests {
     fn each_error_class_has_its_own_fixed_sentence() {
         assert_eq!(
             DeliverError::Io.to_string(),
-            "a target could not be read or written"
+            "a target or the ledger could not be read or written"
         );
         assert_eq!(
             DeliverError::ParentMissing.to_string(),

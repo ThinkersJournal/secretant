@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! The installer's Store step (the first of the installer's three steps).
 //!
-//! **Pre-1.0: this module may change in 0.2.** It ships in 0.1.0 because the Humboldt installer is its first user.
+//! **Pre-1.0: this module may change in any 0.x release.** It ships in 0.1.0 because the Humboldt installer is its first user.
 //!
 //! `probe`, `plan`, `apply`, `read_back`, as the Humboldt installer's own drivers
 //! do. The library never asks, prints or logs: the installer shows the recovery
@@ -121,13 +121,13 @@ pub fn probe_store(path: &Path) -> StoreProbe {
 pub enum StoreAction {
     /// Create a store: passphrase wrap, recovery wrap, and an OS-bound wrap if asked.
     Create {
-        /// Also add the OS-bound wrap (Windows).
+        /// Also add the OS-bound wrap (see [`FileStore::add_os_wrap`]).
         os_wrap: bool,
     },
     /// Throw away an unfinished earlier run's file (it holds none of our
     /// secrets: they are added after confirmation), then create.
     DiscardPendingAndCreate {
-        /// Also add the OS-bound wrap (Windows).
+        /// Also add the OS-bound wrap (see [`FileStore::add_os_wrap`]).
         os_wrap: bool,
     },
     /// The person's store is there: use it, write nothing, never create a second.

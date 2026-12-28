@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! The installer's Secrets step (the second of the installer's three steps).
 //!
-//! **Pre-1.0: this module may change in 0.2.** It ships in 0.1.0 because the Humboldt installer is its first user.
+//! **Pre-1.0: this module may change in any 0.x release.** It ships in 0.1.0 because the Humboldt installer is its first user.
 //!
 //! `probe`, `plan`, `apply`, `read_back`. The step puts a product's secrets into
 //! the person's store: a value the caller hands over (**given**) or a random one
@@ -46,7 +46,7 @@ pub struct SecretRequest {
     pub name: String,
     /// Where its value comes from.
     pub source: Source,
-    /// Add a new version even if the name exists. Default `false`: keep it.
+    /// Add a new version even if the name exists; `false` keeps it.
     pub rotate: bool,
 }
 
