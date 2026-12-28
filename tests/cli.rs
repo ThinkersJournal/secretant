@@ -1111,3 +1111,48 @@ fn delete_needs_the_name_typed_back_and_prints_no_value() {
         "version 2"
     );
 }
+
+/// `delete` with no `--confirm` asks for the name when stdin is a terminal.
+/// `script` (util-linux) supplies the pseudo-terminal.
+#[cfg(target_os = "linux")]
+#[test]
+fn delete_on_a_terminal_asks_for_the_name() {
+    let r = Run::new();
+    assert!(r.cmd(&["init"], "").status.success());
+    assert!(r.cmd(&["put", NAME], VALUE).status.success());
+
+    let line = format!(
+        "'{}' --store '{}' --passphrase-env delete {NAME}",
+        env!("CARGO_BIN_EXE_secretant"),
+        r.store.display()
+    );
+    let mut child = Command::new("script")
+        .args(["-qec", &line, "/dev/null"])
+        .env("SECRETANT_PASSPHRASE", PASS)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    // Keep stdin open until the command ends: closing it can hang up the terminal.
+    let mut stdin = child.stdin.take().unwrap();
+    let mut stdout = child.stdout.take().unwrap();
+    let mut seen = Vec::new();
+    let mut byte = [0u8; 1];
+    while !seen.ends_with(b"delete it: ") {
+        if std::io::Read::read(&mut stdout, &mut byte).unwrap() == 0 {
+            break;
+        }
+        seen.push(byte[0]);
+    }
+    let asked = text(&seen);
+    assert!(asked.contains("Type the name to delete it: "), "{asked}");
+    // The name is read with echo off; wait for that before typing.
+    std::thread::sleep(std::time::Duration::from_millis(500));
+    stdin.write_all(format!("{NAME}\n").as_bytes()).unwrap();
+    std::io::Read::read_to_end(&mut stdout, &mut seen).unwrap();
+    assert!(child.wait().unwrap().success(), "{}", text(&seen));
+    drop(stdin);
+
+    assert_eq!(text(&r.cmd(&["list"], "").stdout).trim(), "");
+}

@@ -12,8 +12,8 @@
 
 use crate::Face;
 use rmcp::model::{
-    CallToolRequestParams, CallToolResponse, CallToolResult, ContentBlock, ListToolsResult,
-    PaginatedRequestParams, ServerCapabilities, ServerConfig, Tool,
+    CallToolRequestParams, CallToolResponse, CallToolResult, ContentBlock, Implementation,
+    ListToolsResult, PaginatedRequestParams, ServerCapabilities, ServerConfig, Tool,
 };
 use rmcp::service::RequestContext;
 use rmcp::{ErrorData as McpError, RoleServer, ServerHandler, ServiceExt};
@@ -93,9 +93,11 @@ fn definitions() -> Vec<Tool> {
 
 impl ServerHandler for FaceServer {
     fn get_info(&self) -> ServerConfig {
-        ServerConfig::new(ServerCapabilities::builder().enable_tools().build()).with_instructions(
-            "SecretAnt vault face. Tools return names, paths and status words only; no tool returns a secret value.",
-        )
+        ServerConfig::new(ServerCapabilities::builder().enable_tools().build())
+            .with_server_info(Implementation::new("secretant-mcp", env!("CARGO_PKG_VERSION")))
+            .with_instructions(
+                "SecretAnt vault face. Tools return names, paths and status words only; no tool returns a secret value.",
+            )
     }
 
     async fn list_tools(
@@ -185,6 +187,8 @@ mod tests {
             Box::new(DenyAll),
         );
         let info = FaceServer::new(face).get_info();
+        assert_eq!(info.server_info.name, "secretant-mcp");
+        assert_eq!(info.server_info.version, env!("CARGO_PKG_VERSION"));
         let text = info.instructions.unwrap_or_default();
         assert!(text.contains("no tool returns a secret value"), "{text}");
         assert!(info.capabilities.tools.is_some(), "tools are advertised");

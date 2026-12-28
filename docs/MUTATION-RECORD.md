@@ -221,3 +221,27 @@ Both misses are in `state_of`, on the guard `v < info.latest && held == old` (`s
 - `&&` replaced with `||`: a gap in the tests of that run. A hand edit of a file placed from an older version would read `stale`, not `drifted`. The test `deliver_exits_0_when_all_is_well_and_1_when_a_placement_is_not` was added after the run; with the change hand-applied it fails by name (`verify` says `stale`, expected `drifted`; 2026-12-25).
 
 **Code new after #81** (the diff from `0059f128`): its Rust changes are all in tests, and `cargo mutants --workspace --list --in-diff` on it listed no mutants (the same command lists 25 on #81's diff), 2026-12-25.
+
+## Deliver plan and an entry that cannot be read (2026-12-26, `f173de0`)
+
+`cargo mutants -p secretant --in-diff` on the Rust diff from `9ef7d29`, `--no-shuffle --jobs 1`, both profiles at `opt-level = 2`, tests `--lib --bins --test cli --test readme_claims`, unmutated baseline 103 s, limit 515 s per mutant: 8 mutants, 6 caught, 0 missed, 2 unviable.
+
+## Bundle passphrase message and the `denied` hint (2026-12-26, `fed49ef`)
+
+`cargo mutants --in-diff` on the Rust diff from `e4e4a9a`, `--no-shuffle --jobs 1`, both profiles at `opt-level = 2`. Overall: 9 mutants = 7 caught + 2 unviable + 0 missed. An unviable mutant did not compile and is not a detection.
+
+| Package | Build | Baseline | Mutants | Caught | Missed | Unviable |
+|---|---|---|---|---|---|---|
+| `secretant` (`--lib --bins --test cli --test readme_claims`) | default | 75 s | 2 | 0 | 0 | 2 |
+| `secretant-mcp` (`--lib --test status_words`) | without `hello` | 5 s | 7 | 6 | 1 | 0 |
+| `secretant-mcp` (`--lib --test status_words`) | `--features hello` | 3 s | 7 | 5 | 2 | 0 |
+
+The 7 `secretant-mcp` mutants are the same in both builds; each is caught in at least one. Per-build misses, all in `hint`, each equivalent in the build that missed it, reasoned, not proven:
+
+- without `hello`, `crates/secretant-mcp/src/lib.rs:584` guard `cfg!(feature = "hello")` replaced with `false`: the guard is already false in that build.
+- with `hello`, `crates/secretant-mcp/src/lib.rs:584` the same guard replaced with `true`: the guard is already true in that build.
+- with `hello`, `crates/secretant-mcp/src/lib.rs:585` match arm `"denied"` deleted: the guarded arm above always takes `denied` first in that build.
+
+## `check_backup` after #79 (2026-12-26, `6d81028`)
+
+`cargo mutants -p secretant -f src/maintain.rs --re check_backup --no-shuffle --jobs 1`, both profiles at `opt-level = 2`, tests `--lib --test delete --test flipped_bytes --test readme_claims --test cli`, unmutated baseline 82 s: 5 mutants = 4 caught + 1 unviable + 0 missed.

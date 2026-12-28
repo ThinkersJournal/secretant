@@ -30,6 +30,12 @@ fn cyclic_keys(schema: &Schema) -> Vec<String> {
 fn own_schema_parses_and_declares_the_settings_that_exist() {
     let schema = Schema::parse(OWN).expect("configurant.toml must parse");
     assert!(schema.get("store.path").is_some());
+    let wraps = schema.get("keywrap.methods").expect("keywrap.methods");
+    assert_eq!(wraps.env.as_deref(), Some("SECRETANT_KEYWRAP_METHODS"));
+    let egress = schema.get("egress.allow").expect("egress.allow");
+    assert_eq!(egress.env.as_deref(), Some("SECRETANT_EGRESS_ALLOW"));
+    let days = schema.get("policy.rotate_by_days").expect("rotate_by_days");
+    assert_eq!(days.env.as_deref(), Some("SECRETANT_ROTATE_BY_DAYS"));
     let pass = schema.get("unlock.passphrase").expect("unlock.passphrase");
     assert!(pass.secret, "the passphrase must be marked secret");
     assert_eq!(pass.env.as_deref(), Some("SECRETANT_PASSPHRASE"));

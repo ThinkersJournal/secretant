@@ -120,9 +120,14 @@ fn a_real_session_over_stdio() {
             String::new()
         }
     };
-    ask(
+    let init = ask(
         json!({"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"t","version":"0"}}}),
         true,
+    );
+    let init: serde_json::Value = serde_json::from_str(&init).unwrap();
+    assert_eq!(
+        init["result"]["serverInfo"],
+        json!({"name":"secretant-mcp","version":env!("CARGO_PKG_VERSION")})
     );
     ask(
         json!({"jsonrpc":"2.0","method":"notifications/initialized"}),
