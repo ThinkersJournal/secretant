@@ -283,10 +283,12 @@ pub fn plan(
 
 /// Send every secret that is unset, or whose last sent version (by the ledger)
 /// is not the store's latest, in one request. The ledger is updated only after
-/// Cloudflare accepts the request, so a refused request leaves every secret as
-/// it was and still stale. After [`CloudflareError::TimedOut`],
-/// [`CloudflareError::Unreachable`] or [`CloudflareError::Ledger`] the secrets
-/// may already have been sent; the next run sends them again.
+/// Cloudflare accepts the request. A request refused as
+/// [`CloudflareError::Denied`], [`CloudflareError::NotFound`] or
+/// [`CloudflareError::RateLimited`] leaves every secret as it was and still
+/// stale. After [`CloudflareError::TimedOut`], [`CloudflareError::Unreachable`],
+/// [`CloudflareError::Rejected`] or [`CloudflareError::Ledger`] the secrets may
+/// already have been sent; the next run sends them again.
 /// Returns how many were sent.
 pub fn apply(
     store: &dyn Store,

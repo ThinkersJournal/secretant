@@ -24,7 +24,7 @@ pub enum PlaceError {
 
 impl fmt::Display for PlaceError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str("the targets changed since the plan was made: plan again")
+        f.write_str("a placement's state changed since the plan was made: plan again")
     }
 }
 
@@ -145,7 +145,8 @@ pub mod cloudflare {
     pub enum CloudflarePlaceError {
         /// A mapping's state changed since the plan was made: plan again.
         StalePlan,
-        /// Cloudflare or the store refused; nothing was sent after the refusal.
+        /// The step failed; [`cf::apply`] says after which errors the secrets may already have
+        /// been sent.
         Cloudflare(CloudflareError),
     }
 
@@ -159,7 +160,7 @@ pub mod cloudflare {
         fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
             match self {
                 CloudflarePlaceError::StalePlan => {
-                    f.write_str("the Worker changed since the plan was made: plan again")
+                    f.write_str("a mapping's state changed since the plan was made: plan again")
                 }
                 CloudflarePlaceError::Cloudflare(e) => e.fmt(f),
             }
@@ -230,7 +231,8 @@ pub mod cloudflare {
     /// Do exactly the plan, if every mapping is still in the [`State`] it was in
     /// when the plan was made (a change that leaves the states the same is not
     /// noticed). One request for all the secrets, and the ledger is written only
-    /// after Cloudflare accepts it.
+    /// after Cloudflare accepts it. [`cf::apply`] says after which errors the secrets may
+    /// already have been sent.
     pub fn apply_cloudflare(
         store: &dyn Store,
         ledger: &mut Ledger,

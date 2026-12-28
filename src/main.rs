@@ -895,7 +895,7 @@ fn go(cli: Cli, ask: &mut dyn Ask) -> Result<ExitCode, Fail> {
 fn deliver_fail(e: DeliverError) -> Fail {
     match e {
         DeliverError::Store(s) => Fail::Store(s),
-        DeliverError::Io => Fail::Text("a target could not be read or written"),
+        DeliverError::Io => Fail::Text("a target or the ledger could not be read or written"),
         DeliverError::Unsupported => Fail::Text("the value does not fit that kind of target"),
         _ => Fail::Text("delivery failed"),
     }
@@ -1194,7 +1194,7 @@ mod word_tests {
         );
         assert_eq!(
             said(deliver_fail(DeliverError::Io)),
-            "a target could not be read or written"
+            "a target or the ledger could not be read or written"
         );
         assert_eq!(
             said(deliver_fail(DeliverError::Unsupported)),

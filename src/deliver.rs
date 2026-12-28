@@ -88,7 +88,7 @@ impl std::fmt::Display for DeliverError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             DeliverError::Store(e) => e.fmt(f),
-            DeliverError::Io => f.write_str("a target could not be read or written"),
+            DeliverError::Io => f.write_str("a target or the ledger could not be read or written"),
             DeliverError::ParentMissing => {
                 f.write_str("the target's parent directory does not exist")
             }
@@ -226,21 +226,35 @@ impl Ledger {
         key: &str,
         version: u32,
     ) -> Result<(), DeliverError> {
-        match self
+        let found = self
             .file
             .placed
-            .iter_mut()
-            .find(|r| r.name == name && r.target == key)
-        {
-            Some(r) => r.version = version,
-            None => self.file.placed.push(Record {
-                name: name.to_string(),
-                target: key.to_string(),
-                version,
-            }),
+            .iter()
+            .position(|r| r.name == name && r.target == key);
+        let before = match found {
+            Some(i) => Some(std::mem::replace(&mut self.file.placed[i].version, version)),
+            None => {
+                self.file.placed.push(Record {
+                    name: name.to_string(),
+                    target: key.to_string(),
+                    version,
+                });
+                None
+            }
+        };
+        let written = serde_json::to_vec_pretty(&self.file)
+            .map_err(|_| DeliverError::Io)
+            .and_then(|text| write_private_atomic(&self.path, &text).map_err(|_| DeliverError::Io));
+        // What is in memory stays what is in the file.
+        if written.is_err() {
+            match (found, before) {
+                (Some(i), Some(v)) => self.file.placed[i].version = v,
+                _ => {
+                    self.file.placed.pop();
+                }
+            }
         }
-        let text = serde_json::to_vec_pretty(&self.file).map_err(|_| DeliverError::Io)?;
-        write_private_atomic(&self.path, &text).map_err(|_| DeliverError::Io)
+        written
     }
 }
 
@@ -499,7 +513,7 @@ mod tests {
     fn each_error_class_has_its_own_fixed_sentence() {
         assert_eq!(
             DeliverError::Io.to_string(),
-            "a target could not be read or written"
+            "a target or the ledger could not be read or written"
         );
         assert_eq!(
             DeliverError::ParentMissing.to_string(),

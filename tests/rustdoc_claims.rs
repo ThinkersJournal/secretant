@@ -72,7 +72,8 @@ fn loosen(path: &Path) {
     }
 }
 
-/// `installer`, `secrets_step`, `place_step`: "never prints or logs". Held for every library module.
+/// `installer`, `secrets_step`, `place_step`: "never prints or logs". Looks for the words below in the
+/// module files `lib.rs` declares, up to each file's first test module.
 #[test]
 fn the_library_never_prints_or_logs() {
     let src = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
@@ -129,6 +130,22 @@ fn a_ledger_that_cannot_be_written_fails_the_placement_after_the_target_is_writt
         fs::read(&out).unwrap() == VALUE.as_bytes(),
         "the target was already written when the ledger failed"
     );
+    assert!(ledger.entries().is_empty(), "nothing was recorded");
+}
+
+#[test]
+fn a_failed_ledger_write_keeps_the_version_recorded_before() {
+    let dir = tempfile::tempdir().unwrap();
+    let (_, mut s) = made(&dir);
+    let ledger_path = dir.path().join("l.json");
+    let mut ledger = Ledger::open(&ledger_path).unwrap();
+    let ps = [file("a", dir.path().join("out"))];
+    assert!(apply(&s, &mut ledger, &ps)[0].result.is_ok());
+    let before = ledger.entries();
+    s.put("a", sv("two"), BTreeMap::new()).unwrap();
+    fs::create_dir(sib(&ledger_path, ".tmp")).unwrap();
+    assert_eq!(apply(&s, &mut ledger, &ps)[0].result, Err(DeliverError::Io));
+    assert_eq!(ledger.entries(), before);
 }
 
 #[test]
@@ -634,6 +651,12 @@ mod cloudflare {
                 .with_timeout(Duration::from_millis(limit));
             assert_eq!(w.list(&token), Ok(Vec::new()), "{limit} ms");
         }
+        // And there is a bound: 300 ms is one second, so an answer at 2.5 s is too late.
+        let (base, _) = fake(Duration::from_millis(2500));
+        let w = CloudflareWorker::new("a", "s")
+            .with_base_url(base)
+            .with_timeout(Duration::from_millis(300));
+        assert_eq!(w.list(&token), Err(CloudflareError::TimedOut));
     }
 
     #[test]
@@ -679,6 +702,7 @@ mod cloudflare {
             Err(CloudflareError::Ledger)
         );
         assert!(heads.lock().unwrap().iter().any(|h| h.starts_with("patch")));
+        assert!(ledger.entries().is_empty(), "nothing was recorded");
     }
 
     #[test]

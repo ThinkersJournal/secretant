@@ -4,7 +4,10 @@ kind: fixed
 Doc comments and `--help` text describe what `deliver`, the Cloudflare send, the place plan, import and `delete`
 do. New tests in `tests/rustdoc_claims.rs`.
 
-In 0.1.5 through 0.3.13 the docs said that a failed placement or Cloudflare send leaves the target or every secret as it was; that was incorrect when the ledger could not be written after the write, because the new value is then already in place.
+A ledger write that fails now leaves the loaded `Ledger` as it was. The messages for a target or ledger that
+cannot be read or written, and for a plan that no longer holds, now say which.
+
+In 0.1.5 through 0.3.13 the docs said that a failed placement or Cloudflare send leaves the target or every secret as it was; that was incorrect when the ledger could not be written after the write, because the new value is then already in place, or when Cloudflare did not confirm a request it had received.
 
 In 0.1.5 through 0.3.13 the docs of `cf::apply` and `cf::verify` spoke of a secret older than the store's latest version; that was incorrect; they now say the version last sent is not the store's latest.
 
