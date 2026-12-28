@@ -1,4 +1,3 @@
----
 kind: fixed
 ---
 Doc comments and `--help` text describe what `deliver`, the Cloudflare send, the place plan, import and `delete`
