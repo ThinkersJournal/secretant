@@ -18,4 +18,8 @@ In 0.3.9 through 0.3.13 the `delete` help said "a person only"; that was incorre
 
 In 0.1.5 through 0.3.13 the docs said the installer's Secrets step asks for the secrets; that was incorrect; they now say it stores what the caller gives or asks to have generated.
 
-The docs of `plan`, `plan_place` and `SecretRequest::rotate` now say what each reads and takes.
+In 0.1.5 through 0.3.13 the docs said that `plan` and `plan_place` read nothing; that was incorrect; they now say they write nothing, and `plan_place` that it reads the store and the targets.
+
+In 0.1.5 through 0.3.13 the docs of `SecretRequest::rotate` named `false` as its default; that was incorrect, the field has none; they now say `false` keeps an existing name.
+
+In 0.2.1 through 0.3.13 the docs called the OS-bound wrap Windows only; that was incorrect, macOS and Linux have it with the `os-keystore` feature; they now point to `FileStore::add_os_wrap`.
