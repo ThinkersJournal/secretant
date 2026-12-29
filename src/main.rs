@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! The `secretant` command line (ROADMAP row 4).
 //!
-//! `init`, `put`, `get`, `list`, `rotate`, `run NAME[,NAME] -- command args`.
+//! `init`, `put`, `rotate`, `get`, `list`, `delete`, `run NAME[,NAME] -- command args`,
+//! `backup`, `restore-test`, `restore`, `doctor`, `export`, `import`, `deliver`, `cloudflare`.
 //!
 //! Rules this file keeps:
 //! - A value is never an argument: `put` and `rotate` read it from standard
@@ -116,7 +117,7 @@ enum Cmd {
         #[arg(long)]
         deleted: bool,
     },
-    /// Delete NAME with all its versions (a person only; the name is typed back to confirm)
+    /// Delete NAME with all its versions; the name is typed back, or given with --confirm
     Delete {
         name: String,
         /// The name again, for a call with no terminal to type it on
@@ -1092,7 +1093,7 @@ fn allowed_by_delivery_targets(placements: &[Placement]) -> Result<(), Fail> {
 fn deliver_fail(e: DeliverError) -> Fail {
     match e {
         DeliverError::Store(s) => Fail::Store(s),
-        DeliverError::Io => Fail::Text("a target could not be read or written"),
+        DeliverError::Io => Fail::Text("a target or the ledger could not be read or written"),
         DeliverError::Unsupported => Fail::Text("the value does not fit that kind of target"),
         _ => Fail::Text("delivery failed"),
     }
@@ -1391,7 +1392,7 @@ mod word_tests {
         );
         assert_eq!(
             said(deliver_fail(DeliverError::Io)),
-            "a target could not be read or written"
+            "a target or the ledger could not be read or written"
         );
         assert_eq!(
             said(deliver_fail(DeliverError::Unsupported)),

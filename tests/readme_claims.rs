@@ -678,3 +678,77 @@ fn the_store_crate_depends_on_nothing_of_the_agent_face() {
         );
     }
 }
+
+#[test]
+fn a_piped_value_loses_one_final_line_break_and_keeps_the_inner_ones() {
+    let r = Run::new();
+    r.put("A", "x\ny\n\n");
+    assert_eq!(r.get("A"), "x\ny\n");
+    r.put("B", "x\r\n");
+    assert_eq!(r.get("B"), "x");
+}
+
+#[test]
+fn zero_days_names_every_entry_as_due() {
+    let r = Run::new();
+    r.put("A", "one");
+    r.put("B", "two");
+    let o = Command::new(env!("CARGO_BIN_EXE_secretant"))
+        .arg("--store")
+        .arg(&r.store)
+        .args(["--passphrase-env", "doctor"])
+        .env("SECRETANT_PASSPHRASE", PASS)
+        .env("SECRETANT_ROTATE_BY_DAYS", "0")
+        .output()
+        .unwrap();
+    let out = text(&ok(&o).stdout);
+    assert!(out.contains("warn A: not changed for 0 days"), "{out}");
+    assert!(out.contains("warn B: not changed for 0 days"), "{out}");
+}
+
+#[test]
+fn a_directory_where_the_target_file_goes_plans_update_and_fails_to_apply() {
+    let r = Run::new();
+    r.put("A", "one");
+    let target = r.path("in-the-way");
+    std::fs::create_dir(&target).unwrap();
+    let manifest = r.path("manifest.json");
+    let body = serde_json::json!({"placements": [{"name": "A", "file": target}]});
+    std::fs::write(&manifest, body.to_string()).unwrap();
+    let plan = r.cmd(&["deliver", "plan", &manifest], "");
+    assert!(
+        lines(&plan)[0].starts_with("A update"),
+        "{:?}",
+        lines(&plan)
+    );
+    let apply = r.cmd(&["deliver", "apply", &manifest], "");
+    assert!(
+        lines(&apply)[0].starts_with("A failed"),
+        "{:?}",
+        lines(&apply)
+    );
+    assert_eq!(apply.status.code(), Some(1));
+}
+
+#[test]
+fn a_multi_line_value_plans_create_for_an_env_file_and_fails_to_apply() {
+    let r = Run::new();
+    r.put("A", "one\ntwo");
+    let target = r.path("app.env");
+    let manifest = r.path("manifest.json");
+    let body = serde_json::json!({"placements": [{"name": "A", "env_file": target, "var": "A"}]});
+    std::fs::write(&manifest, body.to_string()).unwrap();
+    let plan = r.cmd(&["deliver", "plan", &manifest], "");
+    assert!(
+        lines(&plan)[0].starts_with("A create"),
+        "{:?}",
+        lines(&plan)
+    );
+    let apply = r.cmd(&["deliver", "apply", &manifest], "");
+    assert!(
+        lines(&apply)[0].starts_with("A failed"),
+        "{:?}",
+        lines(&apply)
+    );
+    assert!(!std::path::Path::new(&target).exists());
+}

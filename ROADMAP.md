@@ -35,6 +35,8 @@ Smallest set that lets ConfigurAnt publish its adapter (rows 1-3) and lets the H
 | 17 | Setting `delivery.targets`: the directories `deliver` may write in (DESIGN 6.1); built restrict-only: it names no target a manifest could refer to, so an environment variable can never redirect a value | 5, 10 |
 | 18 | Setting `retire_after`: how old a replaced version must be to be dropped (DESIGN 6.1) | 10, 15; destroys data, so only `retire NAME --apply` drops; the setting alone never does, on a write or a read |
 | 19 | Setting `egress.allow` with the test DESIGN section 2 asks for (no outbound call except to a named target) | 6, 10; built restrict-only for `secretant cloudflare`: unset changes nothing, so it is not DESIGN section 2's deny-by-default, and the manifest still names the target |
+| 20 | `deliver plan` must not say `create` or `update` where `apply` cannot succeed for an environment file: a value with a line break or bytes that are not text (or a bad variable name). Plan says so instead | 5; red first. Today, for a two-line value: `plan` prints `NAME create: TARGET (VAR)` and exits 0; `apply` prints `NAME failed: the value does not fit that kind of target: TARGET (VAR)` and exits 1. The current limit is stated in the README; `a_multi_line_value_plans_create_for_an_env_file_and_fails_to_apply` pins it and changes with this row |
+| 21 | `docs/CLAIMS-RUSTDOC.md`, the census of the rustdoc and `--help` claims, added once the settings and tests it cites are on main (12-29, with rows 15 to 19) | rows 15, 16, 19 |
 
 ## NOT in v1
 

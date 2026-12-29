@@ -146,7 +146,7 @@ fn a_target_changed_after_the_plan_is_refused_and_nothing_is_written() {
     );
     assert_eq!(
         PlaceError::StalePlan.to_string(),
-        "the targets changed since the plan was made: plan again"
+        "a placement's state changed since the plan was made: plan again"
     );
     assert_eq!(
         fs::read_to_string(r.dir.path().join("a.txt")).unwrap(),

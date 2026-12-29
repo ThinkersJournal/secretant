@@ -241,7 +241,7 @@ fn a_worker_changed_after_the_plan_is_refused_and_nothing_is_sent() {
     );
     assert_eq!(
         CloudflarePlaceError::StalePlan.to_string(),
-        "the Worker changed since the plan was made: plan again"
+        "a mapping's state changed since the plan was made: plan again"
     );
     let denied = CloudflarePlaceError::Cloudflare(CloudflareError::Denied);
     assert_eq!(denied.to_string(), CloudflareError::Denied.to_string());

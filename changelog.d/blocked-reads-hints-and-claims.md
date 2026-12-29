@@ -4,4 +4,10 @@ kind: deliver says blocked for an entry that cannot be read; clearer messages an
 
 Cloudflare delivery has had its first live run (one throwaway Worker, dummy values), and the README and roadmap say what that run did and did not cover.
 
+`secretant-mcp` reports its name, `secretant-mcp`, and its version in the MCP `serverInfo`.
+
 `README.md` gives the line form of `blocked` and `failed`, says that `--passphrase-env` takes no name and reads `SECRETANT_PASSPHRASE`, that `MSYS_NO_PATHCONV=1` also stops the rewrite of the store path, and that `deliver plan` exits 1 only for `blocked`. `docs/CLAIMS.md` lists the README's claims with the test, CI job or hand check that holds each, and `tests/readme_more_claims.rs` and `crates/secretant-mcp/tests/readme_more_claims.rs` add tests.
+
+In 0.3.13 the README said to give the passphrase with `--passphrase-env NAME`; that was incorrect; it now says that `--passphrase-env` takes no name and reads `SECRETANT_PASSPHRASE`.
+
+In 0.3.13 the README said `cargo add` may print a `Features:` list of `cloudflare` and `os-keystore`; that was incorrect; it now says that the list also shows `test-base-url`, which is for this crate's own tests.

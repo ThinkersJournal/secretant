@@ -10,7 +10,7 @@ mod maintain;
 /// The installer's Place step for files and environment files.
 pub mod place_step;
 mod read;
-/// The installer's Secrets step: asks for and stores the secrets.
+/// The installer's Secrets step: stores the secrets the caller gives or asks to have generated.
 pub mod secrets_step;
 mod store;
 mod value;

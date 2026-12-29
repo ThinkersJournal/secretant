@@ -174,7 +174,8 @@ pub struct ImportItem {
 /// What an import did.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct ImportReport {
-    /// Names added with all their versions.
+    /// Names added: with all their versions, or, for a name deleted here, with one
+    /// new version.
     pub added: u32,
     /// Names whose latest value was added as a new version.
     pub replaced: u32,
@@ -384,7 +385,7 @@ pub enum Unlock<'a> {
     Passphrase(&'a SecretValue),
     /// The recovery key text shown once at creation.
     Recovery(&'a SecretValue),
-    /// The operating system, as the same user on the same machine (Windows DPAPI).
+    /// The operating system, as the same user on the same machine (see [`FileStore::add_os_wrap`]).
     Os,
 }
 
@@ -894,7 +895,8 @@ impl FileStore {
     }
 
     /// Merge `src` into this store in memory and write once. New names come with
-    /// all their versions, numbers, times and metadata. A name already here is
+    /// all their versions, numbers, times and metadata; a name that was deleted
+    /// here comes back as one new version after its last. A name already here is
     /// refused, kept, or given the bundle's latest value as a NEW version,
     /// according to `conflict`; nothing is ever deleted or overwritten. With
     /// [`ImportConflict::Refuse`] and any conflict, nothing is written.
