@@ -14,6 +14,8 @@ In 0.3.13 the README said to give the passphrase with `--passphrase-env NAME`; t
 
 In 0.3.13 the README said `cargo add` may print a `Features:` list of `cloudflare` and `os-keystore`; that was incorrect; it now says that the list also shows `test-base-url`, which is for this crate's own tests.
 
+In 0.3.5 through 0.3.13 the README gave every `deliver` line as `NAME word: TARGET`; that was incorrect for `blocked` and `failed` lines, which also say why; it now says so.
+
 ## [0.3.14] — fixed
 
 Doc comments and `--help` text describe what `deliver`, the Cloudflare send, the place plan, import and `delete`
