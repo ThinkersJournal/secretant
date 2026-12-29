@@ -379,7 +379,9 @@ pub fn plan(store: &dyn Store, ledger: &Ledger, placements: &[Placement]) -> Vec
         .map(|(i, p)| {
             let a = match state_of(store, ledger, p) {
                 State::InSync => Action::Unchanged,
-                _ if store.describe(&p.name).is_err() => Action::Blocked,
+                _ if store.describe(&p.name).is_err() || store.get(&p.name).is_err() => {
+                    Action::Blocked
+                }
                 _ if parent_missing(p.target.path()) => Action::Blocked,
                 State::Missing => Action::Create,
                 _ => Action::Update,
@@ -633,6 +635,38 @@ mod tests {
         fs::create_dir(r.dir.path().join("no-such-dir")).unwrap();
         assert_eq!(plan(&r.store, &l, &ps)[0].1, Action::Create);
         assert_eq!(apply(&r.store, &mut l, &ps)[0].result, Ok(1));
+    }
+
+    #[test]
+    fn plan_says_blocked_when_the_entry_describes_but_cannot_be_read() {
+        struct NoRead(FileStore);
+        impl Store for NoRead {
+            fn put(
+                &mut self,
+                name: &str,
+                value: SecretValue,
+                metadata: BTreeMap<String, String>,
+            ) -> Result<u32, StoreError> {
+                self.0.put(name, value, metadata)
+            }
+            fn get(&self, _: &str) -> Result<SecretValue, StoreError> {
+                Err(StoreError::NotFound)
+            }
+            fn get_version(&self, name: &str, version: u32) -> Result<SecretValue, StoreError> {
+                self.0.get_version(name, version)
+            }
+            fn list(&self) -> Vec<String> {
+                self.0.list()
+            }
+            fn describe(&self, name: &str) -> Result<crate::store::EntryInfo, StoreError> {
+                self.0.describe(name)
+            }
+        }
+        let r = rig();
+        let ps = [r.file()];
+        let l = r.ledger();
+        let store = NoRead(r.store);
+        assert_eq!(plan(&store, &l, &ps), vec![(0, Action::Blocked)]);
     }
 
     #[test]

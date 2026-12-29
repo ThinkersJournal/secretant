@@ -12,11 +12,13 @@ use secretant_mcp::{AllowRoot, Decision, Face, HostConfig, PlacementApprover, Pl
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
 use std::time::Duration;
-use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader, duplex};
+use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader, duplex};
 
 const CANARY: &str = "CANARY-wire-5c2e90ab17d4f386";
 /// Text the CLIENT types into malformed calls. It is not a stored value.
 const TYPED: &str = "TYPED-wire-0a1b2c3d4e5f";
+/// Only stops a hung server from hanging the run. No pass depends on how fast a reply comes.
+const HANG: Duration = Duration::from_secs(60);
 
 struct Yes;
 impl PlacementApprover for Yes {
@@ -95,7 +97,10 @@ async fn nothing_the_server_writes_names_a_value() {
         ($line:expr) => {{
             say($line, &mut w).await;
             let mut got = String::new();
-            let _ = tokio::time::timeout(Duration::from_millis(1500), r.read_line(&mut got)).await;
+            tokio::time::timeout(HANG, r.read_line(&mut got))
+                .await
+                .expect("the server did not reply")
+                .unwrap();
             heard.push_str(&got);
             serde_json::from_str::<Value>(&got).unwrap_or(Value::Null)
         }};
@@ -154,9 +159,18 @@ async fn nothing_the_server_writes_names_a_value() {
     exchange!(json!({"jsonrpc":"2.0","id":8,"method":"tools/call","params":{"name":{"x":TYPED},"arguments":TYPED}}).to_string());
     exchange!(json!({"jsonrpc":"2.0","id":9,"method":TYPED,"params":{"v":TYPED}}).to_string());
     exchange!(json!({"jsonrpc":"2.0","id":10,"method":"tools/call","params":TYPED}).to_string());
-    exchange!(format!(
-        "{{\"jsonrpc\":\"2.0\",\"id\":11,\"method\":\"{TYPED}"
-    ));
+    // A cut-off line gets no reply. Send it, close our side and read all the server still has to say,
+    // so that nothing it writes can go unchecked.
+    say(
+        format!("{{\"jsonrpc\":\"2.0\",\"id\":11,\"method\":\"{TYPED}"),
+        &mut w,
+    )
+    .await;
+    w.shutdown().await.unwrap();
+    tokio::time::timeout(HANG, r.read_to_string(&mut heard))
+        .await
+        .expect("the server did not close")
+        .unwrap();
 
     assert!(heard.len() > 200, "the server answered");
     assert_value_not_echoed(&heard);

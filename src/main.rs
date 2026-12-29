@@ -304,6 +304,61 @@ fn default_store_from(env: impl Fn(&str) -> Option<std::ffi::OsString>) -> Optio
     base.map(|b| b.join("secretant").join("store.json"))
 }
 
+/// The setting `policy.rotate_by_days`, from `SECRETANT_ROTATE_BY_DAYS`: unset is off.
+fn rotate_by_days() -> Result<Option<u64>, Fail> {
+    match std::env::var("SECRETANT_ROTATE_BY_DAYS") {
+        Ok(v) => v.parse().map(Some).map_err(|_| Fail::Usage),
+        Err(std::env::VarError::NotPresent) => Ok(None),
+        Err(_) => Err(Fail::Usage),
+    }
+}
+
+/// The setting `keywrap.methods`, from `SECRETANT_KEYWRAP_METHODS`: the ways a new store may be
+/// opened. It only restricts `init`, which always makes a passphrase wrap and makes the others only
+/// when a flag asks. Unset allows everything.
+fn allowed_by_keywrap_methods(recovery: bool, os: bool) -> Result<(), Fail> {
+    let list = match std::env::var("SECRETANT_KEYWRAP_METHODS") {
+        Ok(v) => v,
+        Err(std::env::VarError::NotPresent) => return Ok(()),
+        Err(_) => return Err(Fail::Usage),
+    };
+    let methods: Vec<&str> = list.split(',').map(str::trim).collect();
+    if methods
+        .iter()
+        .any(|m| !["passphrase", "recovery", "os"].contains(m))
+    {
+        return Err(Fail::Usage);
+    }
+    let wanted = [("passphrase", true), ("recovery", recovery), ("os", os)];
+    if wanted
+        .iter()
+        .any(|(name, asked)| *asked && !methods.contains(name))
+    {
+        return Err(Fail::Text(
+            "SECRETANT_KEYWRAP_METHODS does not allow that way of opening the store; nothing was created",
+        ));
+    }
+    Ok(())
+}
+
+fn now_unix() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_secs())
+}
+
+/// The names whose latest version was written `days` days before `now`, or earlier.
+fn overdue(s: &FileStore, days: u64, now: u64) -> Vec<String> {
+    let age = days.saturating_mul(86_400);
+    s.list()
+        .into_iter()
+        .filter(|n| {
+            s.describe(n)
+                .is_ok_and(|i| now.saturating_sub(i.updated_unix) >= age)
+        })
+        .collect()
+}
+
 fn level_tag(l: Level) -> &'static str {
     match l {
         Level::Info => "ok  ",
@@ -373,11 +428,46 @@ fn api_base(
         let url = raw.to_str().and_then(loopback_http_url).ok_or(Fail::Text(
             "the test API address must be http on localhost; nothing was sent",
         ))?;
+        egress_allows(&env, host_of(url))?;
         return Ok(worker.with_base_url(url));
     }
-    #[cfg(not(feature = "test-base-url"))]
-    let _ = env;
+    egress_allows(&env, "api.cloudflare.com")?;
     Ok(worker)
+}
+
+/// The setting `egress.allow`, from `SECRETANT_EGRESS_ALLOW`: the hosts this command may call,
+/// separated by commas. Unset allows the host the command would call anyway; a list without it,
+/// an empty list included, refuses before the store is opened.
+#[cfg(feature = "cloudflare")]
+fn egress_allows(
+    env: &impl Fn(&str) -> Option<std::ffi::OsString>,
+    host: &str,
+) -> Result<(), Fail> {
+    let Some(list) = env("SECRETANT_EGRESS_ALLOW") else {
+        return Ok(());
+    };
+    let listed = list
+        .to_str()
+        .ok_or(Fail::Usage)?
+        .split(',')
+        .any(|h| h.trim().eq_ignore_ascii_case(host));
+    if listed {
+        Ok(())
+    } else {
+        Err(Fail::Text(
+            "SECRETANT_EGRESS_ALLOW does not list the host this command would call; nothing was sent",
+        ))
+    }
+}
+
+/// The host of a URL that [`loopback_http_url`] accepted.
+#[cfg(feature = "test-base-url")]
+fn host_of(url: &str) -> &str {
+    let authority = url["http://".len()..].split('/').next().unwrap_or("");
+    match authority.find(']') {
+        Some(end) => &authority[..=end],
+        None => authority.split(':').next().unwrap_or(""),
+    }
 }
 
 /// `s` if it is `http://` followed by host `localhost`, `127.0.0.1` or `[::1]` (and optionally a
@@ -539,8 +629,16 @@ fn bundle_passphrase(
 ) -> Result<SecretValue, Fail> {
     match source {
         BundleSource::Stdin => nonempty(input.line()?),
-        BundleSource::NewOnTerminal => prompt::new_bundle_passphrase(ask).map_err(ask_fail),
-        BundleSource::ExistingOnTerminal => prompt::bundle_passphrase(ask).map_err(ask_fail),
+        BundleSource::NewOnTerminal => prompt::new_bundle_passphrase(ask).map_err(bundle_fail),
+        BundleSource::ExistingOnTerminal => prompt::bundle_passphrase(ask).map_err(bundle_fail),
+    }
+}
+
+/// As [`ask_fail`], for the bundle's passphrase: the store's unlock flags do not supply it.
+fn bundle_fail(e: AskError) -> Fail {
+    match e {
+        AskError::NoTerminal => Fail::Text("no terminal to ask on: use --bundle-passphrase-stdin"),
+        other => ask_fail(other),
     }
 }
 
@@ -565,6 +663,7 @@ fn go(cli: Cli, ask: &mut dyn Ask) -> Result<ExitCode, Fail> {
             recovery: want_recovery,
             add_os: want_os,
         } => {
+            allowed_by_keywrap_methods(want_recovery, want_os)?;
             let pass = match how {
                 How::Passphrase => nonempty(input.line()?)?,
                 How::Env => env_passphrase()?,
@@ -693,11 +792,23 @@ fn go(cli: Cli, ask: &mut dyn Ask) -> Result<ExitCode, Fail> {
             Ok(ExitCode::SUCCESS)
         }
         Cmd::Doctor { header_only } => {
-            let findings = if header_only {
-                secretant::doctor(&path, None)
+            let days = rotate_by_days()?;
+            let (findings, due) = if header_only {
+                (secretant::doctor(&path, None), Vec::new())
             } else {
                 with_unlock(&how, &mut input, ask, |u| {
-                    Ok(secretant::doctor(&path, Some(u)))
+                    let again = match &u {
+                        Unlock::Passphrase(p) => Unlock::Passphrase(p),
+                        Unlock::Recovery(k) => Unlock::Recovery(k),
+                        Unlock::Os => Unlock::Os,
+                    };
+                    let findings = secretant::doctor(&path, Some(u));
+                    // A store that does not open is already a finding above.
+                    let due = match (days, FileStore::open_with(&path, again)) {
+                        (Some(d), Ok(s)) => overdue(&s, d, now_unix()),
+                        _ => Vec::new(),
+                    };
+                    Ok((findings, due))
                 })?
             };
             let mut worst = Level::Info;
@@ -705,6 +816,11 @@ fn go(cli: Cli, ask: &mut dyn Ask) -> Result<ExitCode, Fail> {
                 let tag = level_tag(f.level);
                 println!("{tag} {}", f.hint);
                 worst = worst.max(f.level);
+            }
+            let warn = level_tag(Level::Warn);
+            for name in due {
+                let d = days.unwrap_or_default();
+                println!("{warn} {name}: not changed for {d} days or more; rotate it");
             }
             Ok(if worst == Level::Fail {
                 ExitCode::from(1)
@@ -847,7 +963,7 @@ fn go(cli: Cli, ask: &mut dyn Ask) -> Result<ExitCode, Fail> {
                         let p = &placements[i];
                         let line = if a == Action::Blocked {
                             bad = true;
-                            let why = match s.describe(&p.name) {
+                            let why = match s.describe(&p.name).and_then(|_| s.get(&p.name)) {
                                 Err(e) => e.to_string(),
                                 Ok(_) => "the target's parent directory does not exist".to_string(),
                             };
@@ -1350,5 +1466,48 @@ mod msys_tests {
         ] {
             assert!(!looks_like_msys_path(Path::new(no)), "{no}");
         }
+    }
+}
+
+#[cfg(test)]
+mod rotate_by_tests {
+    use super::*;
+
+    #[test]
+    fn an_entry_is_due_from_the_second_it_is_that_old() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("s.secretant");
+        let pass = SecretValue::from_string("pw".into());
+        let params = secretant::KdfParams {
+            m_kib: 8,
+            t: 1,
+            p: 1,
+        };
+        FileStore::create_with_params(&path, &pass, params).unwrap();
+        let mut s = FileStore::open(&path, &pass).unwrap();
+        let value = SecretValue::from_string("v".into());
+        s.put("a", value, Default::default()).unwrap();
+        let written = s.describe("a").unwrap().updated_unix;
+        assert_eq!(overdue(&s, 2, written + 172_799), Vec::<String>::new());
+        assert_eq!(overdue(&s, 2, written + 172_800), ["a"]);
+    }
+
+    #[test]
+    fn the_clock_doctor_counts_ages_from_is_the_systems() {
+        let system = || {
+            let since = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH);
+            since.unwrap().as_secs()
+        };
+        let before = system();
+        let got = now_unix();
+        assert!((before..=system()).contains(&got), "{got}");
+    }
+
+    #[cfg(feature = "test-base-url")]
+    #[test]
+    fn the_host_egress_is_checked_against_is_the_urls_without_port_or_path() {
+        assert_eq!(host_of("http://127.0.0.1:8080/client/v4"), "127.0.0.1");
+        assert_eq!(host_of("http://localhost"), "localhost");
+        assert_eq!(host_of("http://[::1]:9/x"), "[::1]");
     }
 }

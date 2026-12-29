@@ -372,6 +372,7 @@ fn deliver_exits_0_when_all_is_well_and_1_when_a_placement_is_not() {
     run("verify", "in-sync", 0);
 
     r.put("A", "two");
+    run("plan", "update", 0);
     run("verify", "stale", 1);
     std::fs::write(&target, "edited by hand").unwrap();
     run("verify", "drifted", 1);
@@ -540,15 +541,27 @@ fn restore_test_says_the_backup_opens_and_counts_what_it_holds() {
 }
 
 #[test]
-fn the_no_terminal_message_lists_the_flags_that_unlock_the_store() {
+fn the_no_terminal_message_names_the_flag_for_what_is_missing() {
     let r = Run::new();
+    let dest = r.path("backup.json");
+    ok(&r.cmd(&["backup", &dest], ""));
     let new = r.path("new.json");
-    // The store is unlocked, so what is missing is the bundle passphrase.
-    let o = r.cmd(&["export", &new], "");
-    assert_eq!(
-        text(&o.stderr).trim(),
-        "secretant: no terminal to ask on: use --passphrase-stdin, --passphrase-env, --recovery-stdin or --os"
-    );
+    for args in [vec!["export", &new], vec!["import", &dest]] {
+        // Nothing unlocks the store: the store's flags.
+        refused(
+            &raw(&r.store, &args, ""),
+            "secretant: no terminal to ask on: use --passphrase-stdin, --passphrase-env, --recovery-stdin or --os",
+        );
+        // The store is unlocked, so what is missing is the bundle passphrase.
+        let o = r.cmd(&args, "");
+        assert_eq!(o.status.code(), Some(1));
+        assert_eq!(
+            text(&o.stderr).trim(),
+            "secretant: no terminal to ask on: use --bundle-passphrase-stdin",
+            "{args:?}"
+        );
+    }
+    assert!(!Path::new(&new).exists());
 }
 
 #[test]
@@ -627,4 +640,78 @@ fn the_default_dependency_tree_has_the_number_of_packages_the_readme_gives() {
     let readme = include_str!("../README.md");
     let want = format!("**{windows} packages** on Windows and **{linux}** on Linux and macOS");
     assert!(readme.contains(&want), "the README should say {want:?}");
+}
+
+#[test]
+fn a_piped_value_loses_one_final_line_break_and_keeps_the_inner_ones() {
+    let r = Run::new();
+    r.put("A", "x\ny\n\n");
+    assert_eq!(r.get("A"), "x\ny\n");
+    r.put("B", "x\r\n");
+    assert_eq!(r.get("B"), "x");
+}
+
+#[test]
+fn zero_days_names_every_entry_as_due() {
+    let r = Run::new();
+    r.put("A", "one");
+    r.put("B", "two");
+    let o = Command::new(env!("CARGO_BIN_EXE_secretant"))
+        .arg("--store")
+        .arg(&r.store)
+        .args(["--passphrase-env", "doctor"])
+        .env("SECRETANT_PASSPHRASE", PASS)
+        .env("SECRETANT_ROTATE_BY_DAYS", "0")
+        .output()
+        .unwrap();
+    let out = text(&ok(&o).stdout);
+    assert!(out.contains("warn A: not changed for 0 days"), "{out}");
+    assert!(out.contains("warn B: not changed for 0 days"), "{out}");
+}
+
+#[test]
+fn a_directory_where_the_target_file_goes_plans_update_and_fails_to_apply() {
+    let r = Run::new();
+    r.put("A", "one");
+    let target = r.path("in-the-way");
+    std::fs::create_dir(&target).unwrap();
+    let manifest = r.path("manifest.json");
+    let body = serde_json::json!({"placements": [{"name": "A", "file": target}]});
+    std::fs::write(&manifest, body.to_string()).unwrap();
+    let plan = r.cmd(&["deliver", "plan", &manifest], "");
+    assert!(
+        lines(&plan)[0].starts_with("A update"),
+        "{:?}",
+        lines(&plan)
+    );
+    let apply = r.cmd(&["deliver", "apply", &manifest], "");
+    assert!(
+        lines(&apply)[0].starts_with("A failed"),
+        "{:?}",
+        lines(&apply)
+    );
+    assert_eq!(apply.status.code(), Some(1));
+}
+
+#[test]
+fn a_multi_line_value_plans_create_for_an_env_file_and_fails_to_apply() {
+    let r = Run::new();
+    r.put("A", "one\ntwo");
+    let target = r.path("app.env");
+    let manifest = r.path("manifest.json");
+    let body = serde_json::json!({"placements": [{"name": "A", "env_file": target, "var": "A"}]});
+    std::fs::write(&manifest, body.to_string()).unwrap();
+    let plan = r.cmd(&["deliver", "plan", &manifest], "");
+    assert!(
+        lines(&plan)[0].starts_with("A create"),
+        "{:?}",
+        lines(&plan)
+    );
+    let apply = r.cmd(&["deliver", "apply", &manifest], "");
+    assert!(
+        lines(&apply)[0].starts_with("A failed"),
+        "{:?}",
+        lines(&apply)
+    );
+    assert!(!std::path::Path::new(&target).exists());
 }

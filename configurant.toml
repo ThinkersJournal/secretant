@@ -1,6 +1,6 @@
 [project]
 name = "secretant"
-version = "0.3.14"
+version = "0.3.15"
 summary = "SecretAnt's own settings: the store file and the unlock secret"
 schema_version = 1
 env_prefix = "SECRETANT_"
@@ -17,6 +17,24 @@ type = "string"
 description = "the store file; the per-user default when unset"
 env = "SECRETANT_STORE"
 flag = "--store"
+
+[[value]]
+key = "policy.rotate_by_days"
+type = "int"
+description = "doctor warns about each entry not changed for this many days; unset is off"
+env = "SECRETANT_ROTATE_BY_DAYS"
+
+[[value]]
+key = "keywrap.methods"
+type = "string"
+description = "the ways a new store may be opened (passphrase, recovery, os); init refuses any other and adds none itself; unset allows all"
+env = "SECRETANT_KEYWRAP_METHODS"
+
+[[value]]
+key = "egress.allow"
+type = "string"
+description = "the hosts secretant cloudflare may call, comma separated; unset allows its one host"
+env = "SECRETANT_EGRESS_ALLOW"
 
 [[value]]
 key = "unlock.passphrase"
